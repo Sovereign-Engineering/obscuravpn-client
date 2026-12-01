@@ -10,7 +10,7 @@ use tokio::time::timeout;
 const ABANDON_GRACE_PERIOD: Duration = Duration::from_secs(1);
 
 // Port 53 (DNS) is frequently throttled.
-const PORT_53_RTT_PENALTY: Duration = Duration::from_millis(5);
+const PORT_53_RTT_PENALTY: Duration = Duration::from_millis(25);
 
 pub struct RelayCandidate {
     pub handshaking: QuicWgConnHandshaking,

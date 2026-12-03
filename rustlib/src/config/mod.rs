@@ -29,7 +29,7 @@ impl ConfigHandle {
         self.dirty |= self.config != new_config;
         if self.dirty {
             // Config save errors are usually not recoverable and don't influence desired behavior, so we try, log and move on without returning the error
-            match save(&self.config_dir, &new_config) {
+            match tokio::task::block_in_place(|| save(&self.config_dir, &new_config)) {
                 Ok(_) => self.dirty = false,
                 Err(error) => tracing::error!(message_id = "C4t7uMUX", ?error, "error saving config: {error}"),
             }

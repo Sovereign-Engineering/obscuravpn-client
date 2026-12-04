@@ -1,6 +1,7 @@
 use boringtun::noise::{Tunn, TunnResult};
 use boringtun::x25519::{PublicKey, StaticSecret};
 use bytes::Bytes;
+use etherparse::{Ipv4HeaderSlice, Ipv6HeaderSlice};
 use futures::Stream;
 use futures::StreamExt;
 use futures::stream::unfold;
@@ -18,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::iter::once;
 use std::mem;
-use std::net::{Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::num::{NonZeroU32, Saturating};
 use std::ops::ControlFlow;
 use std::pin::Pin;
@@ -66,6 +67,7 @@ pub const DEFAULT_UDP_PAYLOAD_SIZE: u16 = 1350;
 pub const IPV4_UDP_OVERHEAD: u16 = 20 + 8;
 
 const LIVENESS_MTU: u16 = 100;
+const OUTBOUND_DROP_LOG_SILENCE: Duration = Duration::from_secs(300);
 
 /// Maximum number of fragments in the WireGuard fragment buffer.
 ///
@@ -159,6 +161,8 @@ pub struct QuicWgConn {
     wg_state: Mutex<WgState>,
     wg_sender: WgSender,
     wg_receiver: WgReceiver,
+    client_ip_v4: Ipv4Addr,
+    client_ip_v6: Ipv6Addr,
     client_public_key: PublicKey,
     exit_public_key: PublicKey,
     _tcp_tls_sender_abort: Option<AbortOnDrop>,
@@ -234,6 +238,7 @@ impl QuicWgConn {
         client_secret_key: StaticSecret,
         exit_public_key: PublicKey,
         client_ip_v4: Ipv4Addr,
+        client_ip_v6: Ipv6Addr,
         ping_target_ip_v4: Ipv4Addr,
         token: Uuid,
     ) -> Result<Self, QuicWgConnectError> {
@@ -264,6 +269,8 @@ impl QuicWgConn {
             wg_receiver,
             wg_sender,
             wg_state,
+            client_ip_v4,
+            client_ip_v6,
             client_public_key,
             exit_public_key,
             _tcp_tls_sender_abort: tcp_tls_sender_abort,
@@ -382,10 +389,47 @@ impl QuicWgConn {
 
     fn send<'a>(&self, packets: impl Iterator<Item = &'a [u8]>) {
         let mut wg_state = self.wg_state.lock().unwrap();
-        if let Some(packet) = wg_state.liveness_checker.sent_traffic() {
-            self.send_single_packet(&mut wg_state, &packet);
-        }
         for packet in packets {
+            match check_outbound_packet_source(packet, self.client_ip_v4, self.client_ip_v6) {
+                OutboundPacketSource::Allowed => {}
+                // Routine OS NDP/multicast traffic; separate from Unexpected so it isn't logged at warn.
+                OutboundPacketSource::LinkLocalOrUnspecified(src) => {
+                    crate::rate_limited_log!(
+                        OUTBOUND_DROP_LOG_SILENCE,
+                        tracing::info!(
+                            message_id = "n9OufAbA",
+                            %src,
+                            len = packet.len(),
+                            "dropping outbound link-local or unspecified IPv6 packet"
+                        )
+                    );
+                    continue;
+                }
+                OutboundPacketSource::Unexpected(src) => {
+                    crate::rate_limited_log!(
+                        OUTBOUND_DROP_LOG_SILENCE,
+                        tracing::warn!(
+                            message_id = "C0LKiahr",
+                            %src,
+                            expected_v4 = %self.client_ip_v4,
+                            expected_v6 = %self.client_ip_v6,
+                            len = packet.len(),
+                            "dropping outbound packet with unexpected source IP"
+                        )
+                    );
+                    continue;
+                }
+                OutboundPacketSource::Malformed => {
+                    crate::rate_limited_log!(
+                        OUTBOUND_DROP_LOG_SILENCE,
+                        tracing::warn!(message_id = "F1zIe6xy", len = packet.len(), "dropping malformed outbound IP packet")
+                    );
+                    continue;
+                }
+            }
+            if let Some(probe) = wg_state.liveness_checker.sent_traffic() {
+                self.send_single_packet(&mut wg_state, &probe);
+            }
             wg_state.traffic_stats.tx_bytes += usize_into_u64(packet.len());
             wg_state.tick_stats.ip_tx_count += 1;
             wg_state.tick_stats.min_ip_tx_size = Some(wg_state.tick_stats.min_ip_tx_size.unwrap_or(usize::MAX).min(packet.len()));
@@ -1083,5 +1127,42 @@ impl ServerCertVerifier for VerifyVpnServerCert {
 
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
         self.provider.signature_verification_algorithms.supported_schemes()
+    }
+}
+
+enum OutboundPacketSource {
+    Allowed,
+    LinkLocalOrUnspecified(Ipv6Addr),
+    Unexpected(IpAddr),
+    Malformed,
+}
+
+fn check_outbound_packet_source(packet: &[u8], client_ip_v4: Ipv4Addr, client_ip_v6: Ipv6Addr) -> OutboundPacketSource {
+    match packet.first().map(|byte| byte >> 4) {
+        Some(4) => match Ipv4HeaderSlice::from_slice(packet) {
+            Ok(header) => {
+                let src = header.source_addr();
+                if src == client_ip_v4 {
+                    OutboundPacketSource::Allowed
+                } else {
+                    OutboundPacketSource::Unexpected(IpAddr::V4(src))
+                }
+            }
+            Err(_) => OutboundPacketSource::Malformed,
+        },
+        Some(6) => match Ipv6HeaderSlice::from_slice(packet) {
+            Ok(header) => {
+                let src = header.source_addr();
+                if src == client_ip_v6 {
+                    OutboundPacketSource::Allowed
+                } else if src.is_unicast_link_local() || src.is_unspecified() {
+                    OutboundPacketSource::LinkLocalOrUnspecified(src)
+                } else {
+                    OutboundPacketSource::Unexpected(IpAddr::V6(src))
+                }
+            }
+            Err(_) => OutboundPacketSource::Malformed,
+        },
+        Some(_) | None => OutboundPacketSource::Malformed,
     }
 }

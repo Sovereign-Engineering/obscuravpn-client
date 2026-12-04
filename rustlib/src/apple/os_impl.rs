@@ -57,8 +57,6 @@ impl AppleOsImpl {
 
 impl Os for AppleOsImpl {
     async fn set_os_network_config(&self, network_config: OsNetworkConfig, tunnel: QuicWgConnPacketSender) -> Result<(), ()> {
-        *self.tunnel.lock().unwrap() = tunnel;
-
         let json = serde_json::to_vec(&network_config).map_err(|error| {
             tracing::error!(message_id = "aP7xKm2q", ?error, "failed to serialize OsNetworkConfig");
         })?;
@@ -68,7 +66,10 @@ impl Os for AppleOsImpl {
         (self.set_network_config_cb)(json.ffi(), context, set_network_config_done);
 
         match rx.await {
-            Ok(true) => Ok(()),
+            Ok(true) => {
+                *self.tunnel.lock().unwrap() = tunnel;
+                Ok(())
+            }
             Ok(false) => Err(()),
             Err(_) => {
                 tracing::error!(
@@ -81,7 +82,8 @@ impl Os for AppleOsImpl {
     }
 
     async fn unset_os_network_config(&self) -> Result<(), ()> {
-        // Nothing to do. On Apple platform the OS manages this, not the PacketTunnelProvider implementation.
+        *self.tunnel.lock().unwrap() = QuicWgConnPacketSender::new(None);
+        // The OS tears down tunnel network settings on Apple platforms, not PacketTunnelProvider.
         Ok(())
     }
 

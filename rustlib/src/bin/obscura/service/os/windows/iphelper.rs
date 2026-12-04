@@ -302,7 +302,31 @@ pub async fn set_ipv6_address(adapter: &wintun::Adapter, ipv6: Ipv6Network) -> R
     let mut cmd = tokio::process::Command::new(&netsh);
     cmd.args(["interface", "ipv6", "set", "address", &name])
         .arg(format!("address={}/{}", ipv6.ip(), ipv6.prefix()));
-    run_command(&mut cmd, "netsh for IPv6", "p7nWx2kF").await
+    run_command(&mut cmd, "netsh for IPv6", "p7nWx2kF").await?;
+
+    let addresses = adapter
+        .get_addresses()
+        .map_err(|error| tracing::error!(message_id = "zeKnoo5G", ?error, "failed to get adapter addresses"))?;
+
+    let mut result = Ok(());
+    for address in addresses {
+        let IpAddr::V6(addr) = address else {
+            continue;
+        };
+        if addr == ipv6.ip() || addr.is_unicast_link_local() {
+            continue;
+        }
+        let mut delete_cmd = tokio::process::Command::new(&netsh);
+        delete_cmd
+            .args(["interface", "ipv6", "delete", "address", &name])
+            .arg(format!("address={addr}"));
+        if run_command(&mut delete_cmd, "netsh delete stale IPv6", "ysSnDCeZ").await.is_ok() {
+            tracing::info!(message_id = "yG2nRKvv", address = %addr, "removed stale IPv6 address");
+        } else {
+            result = Err(());
+        }
+    }
+    result
 }
 
 pub async fn set_mtu(adapter: &wintun::Adapter, mtu: u16, ipv6: bool) -> Result<(), ()> {

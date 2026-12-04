@@ -329,6 +329,23 @@ pub async fn set_ipv6_address(adapter: &wintun::Adapter, ipv6: Ipv6Network) -> R
     result
 }
 
+pub async fn disable_dad(adapter: &wintun::Adapter) -> Result<(), ()> {
+    let name = adapter
+        .get_name()
+        .map_err(|error| tracing::error!(message_id = "vYb49XQI", ?error, "failed to get adapter name for DAD"))?;
+    let netsh = get_system_directory().join("netsh.exe");
+
+    let families: &[&str] = if has_ipv6_interface(adapter) { &["ipv4", "ipv6"] } else { &["ipv4"] };
+    let mut result = Ok(());
+    for &ip_str in families {
+        let mut cmd = tokio::process::Command::new(&netsh);
+        cmd.args(["interface", ip_str, "set", "interface", &name, "dadtransmits=0", "store=active"]);
+        tracing::info!(message_id = "QQfNdHWJ", family = ip_str, "disabling DAD via netsh");
+        result = result.and(run_command(&mut cmd, "netsh disable DAD", "mdweKOvt").await);
+    }
+    result
+}
+
 pub async fn set_mtu(adapter: &wintun::Adapter, mtu: u16, ipv6: bool) -> Result<(), ()> {
     let name = adapter
         .get_name()

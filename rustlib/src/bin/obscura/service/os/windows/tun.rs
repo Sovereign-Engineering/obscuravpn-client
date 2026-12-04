@@ -60,7 +60,9 @@ impl Tun {
             }
         };
         // Not fatal: only matters when the Public profile blocks outbound by default.
-        let _ = firewall::allow_tunnel_outbound(&adapter).await;
+        let _: Result<(), ()> = firewall::allow_tunnel_outbound(&adapter).await;
+        // Not fatal: only avoids the brief tentative-address delay when assigning tunnel IPs.
+        let _: Result<(), ()> = iphelper::disable_dad(&adapter).await;
         let session = adapter.start_session(0x800000).map_err(WindowsServiceStartError::StartWintunSession)?;
         Ok(Tun {
             adapter,

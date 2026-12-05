@@ -398,6 +398,7 @@ impl ClientStateHandle {
         let (tunnel_id, tunnel_config, wg_sk, exit, relay, handshaking) = self.new_tunnel(exit_selector, network_interface, selection_state).await?;
         let network_config = TunnelNetworkConfig::new(&tunnel_config, TUNNEL_MTU)?;
         let client_ip_v4 = network_config.ipv4;
+        let client_ip_v6 = network_config.ipv6.ip();
         tracing::info!(
             message_id = "AtKb082I",
             tunnel.id =% tunnel_id,
@@ -405,7 +406,16 @@ impl ClientStateHandle {
             "finishing tunnel connection");
         let remote_pk = PublicKey::from(tunnel_config.exit_pubkey.0);
         let ping_keepalive_ip = tunnel_config.gateway_ip_v4;
-        let conn = QuicWgConn::connect(handshaking, wg_sk.clone(), remote_pk, client_ip_v4, ping_keepalive_ip, tunnel_id).await?;
+        let conn = QuicWgConn::connect(
+            handshaking,
+            wg_sk.clone(),
+            remote_pk,
+            client_ip_v4,
+            client_ip_v6,
+            ping_keepalive_ip,
+            tunnel_id,
+        )
+        .await?;
         tracing::info!(message_id = "A2FDGY4A", tunnel.id =% tunnel_id, "tunnel connected");
         let exit_id = exit.id.clone();
 

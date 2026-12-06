@@ -270,7 +270,7 @@
               mkdir -p src/bin/obscura src/bin/obscura-gui
               touch src/bin/obscura/main.rs src/bin/obscura-gui/main.rs src/lib.rs
               cp ${./LICENSE} ../LICENSE
-              cargo-about generate --format=json --fail >"$out"
+              cargo-about generate --all-features --format=json --fail >"$out"
             '';
             installPhase = " ";
           }

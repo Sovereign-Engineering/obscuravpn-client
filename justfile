@@ -81,7 +81,7 @@ gen-license-rust:
 	}
 	# Pinned: Latest rejects our about.toml (`no-clearly-defined` was removed).
 	if (-not (Get-Command "cargo-about" -ErrorAction SilentlyContinue)) { cargo install --locked cargo-about@0.6.4 }
-	cd rustlib; cargo-about generate --format=json --fail -o "../{{licenses-rust-windows}}"
+	cd rustlib; cargo-about generate --all-features --format=json --fail -o "../{{licenses-rust-windows}}"
 
 fix-message-ids:
 	cargo run --manifest-path xtask/Cargo.toml -- fix rustlib

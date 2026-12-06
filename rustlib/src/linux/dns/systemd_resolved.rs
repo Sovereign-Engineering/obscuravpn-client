@@ -1,4 +1,4 @@
-use obscuravpn_client::net::NetworkInterface;
+use crate::net::NetworkInterface;
 use std::net::IpAddr;
 use zbus_systemd::zbus;
 

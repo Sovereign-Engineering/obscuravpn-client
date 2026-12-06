@@ -17,13 +17,13 @@ use tokio::time::{sleep, timeout};
 use zbus::names::BusName;
 use zbus::proxy::CacheProperties;
 
-use super::exit_list_watch::GuiExitListWatch;
-use super::ipc::run_command;
-use super::status::{LinuxServiceDegradation, NEVPNStatus, OsStatus, ServiceStatus};
-use super::status_watch::GuiStatusWatch;
-use crate::exit_selection::ExitSelector;
-use crate::manager::{TunnelArgs, VpnStatus};
-use crate::manager_cmd::ManagerCmd;
+use crate::exit_list_watch::GuiExitListWatch;
+use crate::status::{LinuxServiceDegradation, NEVPNStatus, OsStatus, ServiceStatus};
+use crate::status_watch::GuiStatusWatch;
+use obscuravpn_client::exit_selection::ExitSelector;
+use obscuravpn_client::linux::ui::ipc::run_command;
+use obscuravpn_client::manager::{TunnelArgs, VpnStatus};
+use obscuravpn_client::manager_cmd::ManagerCmd;
 
 pub enum ShowTarget {
     MainWindow,
@@ -47,14 +47,14 @@ struct TrayIcons {
 impl TrayIcons {
     fn render() -> anyhow::Result<Self> {
         Ok(Self {
-            disconnected: Self::render_icon_sizes(include_str!("../../tray-icons/Disconnected-light.svg"))?,
+            disconnected: Self::render_icon_sizes(include_str!("tray-icons/Disconnected-light.svg"))?,
             connecting: [
-                Self::render_icon_sizes(include_str!("../../tray-icons/Connecting-1-light.svg"))?,
-                Self::render_icon_sizes(include_str!("../../tray-icons/Connecting-2-light.svg"))?,
-                Self::render_icon_sizes(include_str!("../../tray-icons/Connecting-3-light.svg"))?,
+                Self::render_icon_sizes(include_str!("tray-icons/Connecting-1-light.svg"))?,
+                Self::render_icon_sizes(include_str!("tray-icons/Connecting-2-light.svg"))?,
+                Self::render_icon_sizes(include_str!("tray-icons/Connecting-3-light.svg"))?,
             ],
-            connected: Self::render_icon_sizes(include_str!("../../tray-icons/Connected-light.svg"))?,
-            needs_attention: Self::render_icon_sizes(include_str!("../../tray-icons/NeedsAttention-light.svg"))?,
+            connected: Self::render_icon_sizes(include_str!("tray-icons/Connected-light.svg"))?,
+            needs_attention: Self::render_icon_sizes(include_str!("tray-icons/NeedsAttention-light.svg"))?,
         })
     }
 

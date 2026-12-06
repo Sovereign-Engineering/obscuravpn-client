@@ -1,14 +1,14 @@
 use crate::auto_connect::auto_connect_if_enabled;
+use crate::debug_bundle::GuiDebugBundler;
+use crate::status::{NavigationView, ServiceStatus};
+use crate::status_watch::GuiStatusWatch;
+use crate::tray::{ShowTarget, TrayRequest};
 use crate::webview::build_webview;
 use crate::webview_cmd::WebviewCmdContext;
 use crate::{GtkAppFinished, MainThreadToken};
 use futures::StreamExt;
 use futures::channel::mpsc::Receiver;
 use libadwaita::StyleManager;
-use obscuravpn_client::linux::debug_bundle::GuiDebugBundler;
-use obscuravpn_client::linux::status::{NavigationView, ServiceStatus};
-use obscuravpn_client::linux::status_watch::GuiStatusWatch;
-use obscuravpn_client::linux::tray::{ShowTarget, TrayRequest};
 use obscuravpn_client::ui_config::{ColorScheme, UiConfigHandle};
 use std::cell::Cell;
 use std::future::Future;
@@ -59,7 +59,7 @@ pub(crate) fn run_gtk_app(
         return GtkAppFinished::Exit(ExitCode::FAILURE);
     };
 
-    register_gresource(include_bytes!(concat!(env!("OBSCURA_GRESOURCES_DIR"), "/icons.gresource")));
+    register_gresource(include_bytes!(concat!(env!("OBSCURA_GRESOURCES_DIR"), "/sidebar-icons.gresource")));
     register_gresource(include_bytes!(concat!(env!("OBSCURA_GRESOURCES_DIR"), "/webui.gresource")));
 
     let app = gtk::Application::builder()
@@ -269,7 +269,7 @@ fn build_primary_window(gtk_init: GtkInitToken, command_context: WebviewCmdConte
 
     let display = gdk::Display::default().expect("Could not get default display");
     let icon_theme = gtk::IconTheme::for_display(&display);
-    icon_theme.add_resource_path("/com/obscura/vpn/icons/icons");
+    icon_theme.add_resource_path("/com/obscura/vpn/icons");
 
     let dev_visible = Rc::new(Cell::new(false));
 

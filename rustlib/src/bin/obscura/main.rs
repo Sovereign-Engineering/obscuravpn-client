@@ -9,9 +9,7 @@ use tracing_subscriber::layer::SubscriberExt as _;
 use tracing_subscriber::{Layer, Registry, fmt};
 
 #[cfg(target_os = "linux")]
-mod add_operator;
-#[cfg(target_os = "linux")]
-mod client;
+mod cli;
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 mod service;
 
@@ -40,8 +38,8 @@ pub struct ServiceArgs {
     #[clap(long)]
     pub runtime_dir: Option<String>,
     #[cfg(target_os = "linux")]
-    #[arg(long, value_enum, default_value_t = service::os::linux::dns::DnsManagerArg::Auto)]
-    pub dns: service::os::linux::dns::DnsManagerArg,
+    #[arg(long, value_enum, default_value_t = obscuravpn_client::linux::dns::DnsManagerArg::Auto)]
+    pub dns: obscuravpn_client::linux::dns::DnsManagerArg,
 }
 
 #[derive(Args, Debug)]
@@ -197,7 +195,7 @@ async fn async_main() {
                 ServiceCommand::Service(args) => run_service(args, log_persistence).await,
                 #[cfg(target_os = "windows")]
                 ServiceCommand::WindowsService(args) => {
-                    if let Err(error) = service::os::windows::scm::run(args.config_dir.clone(), log_persistence) {
+                    if let Err(error) = service::scm::run(args.config_dir.clone(), log_persistence) {
                         eprintln!("failed to run as windows service: {}", error);
                         exit(1);
                     }
@@ -227,7 +225,7 @@ async fn run_service(_args: ServiceArgs, _log_persistence: Option<LogPersistence
 
 #[cfg(target_os = "linux")]
 async fn run_client(args: ClientCommand) {
-    if let Err(error) = client::run(args).await {
+    if let Err(error) = cli::run(args).await {
         eprintln!("{}", error);
         exit(1)
     }

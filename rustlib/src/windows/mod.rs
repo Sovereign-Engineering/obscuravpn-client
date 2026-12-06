@@ -1,17 +1,19 @@
+pub mod adapters;
 mod firewall;
 mod ipc;
-pub mod nrpt;
-pub mod scm;
+mod nrpt;
+pub mod routes;
+pub mod sddl;
 mod start_error;
-pub mod tun;
+mod tun;
 
+use crate::manager_cmd::{ManagerCmd, ManagerCmdErrorCode, ManagerCmdOk, PeerUid};
+use crate::net::NetworkInterface;
+use crate::network_config::OsNetworkConfig;
+use crate::os::os_trait::Os;
+use crate::quicwg::QuicWgConnPacketSender;
 use bytes::Bytes;
 use ipc::ServiceIpc;
-use obscuravpn_client::manager_cmd::{ManagerCmd, ManagerCmdErrorCode, ManagerCmdOk, PeerUid};
-use obscuravpn_client::net::NetworkInterface;
-use obscuravpn_client::network_config::OsNetworkConfig;
-use obscuravpn_client::os::os_trait::Os;
-use obscuravpn_client::quicwg::QuicWgConnPacketSender;
 pub use start_error::WindowsServiceStartError;
 use tokio::sync::watch::Receiver;
 use tun::Tun;

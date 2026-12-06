@@ -1,11 +1,13 @@
+mod add_operator;
+
 use crate::{ClientCommand, ClientDebugBundleArgs, ClientLoginArgs, ClientStatusArgs};
 use anyhow::Context;
 use chrono::{MappedLocalTime, TimeZone};
 use obscuravpn_api::types::{AccountId, AccountInfo};
 use obscuravpn_client::exit_selection::ExitSelector;
-use obscuravpn_client::linux::debug_bundle::create_combined_debug_bundle;
-use obscuravpn_client::linux::ipc::{LinuxIpcError, run_command};
-use obscuravpn_client::linux::ui_log_dir;
+use obscuravpn_client::linux::ui::debug_bundle::create_combined_debug_bundle;
+use obscuravpn_client::linux::ui::ipc::{LinuxIpcError, run_command};
+use obscuravpn_client::linux::ui::ui_log_dir;
 use obscuravpn_client::manager::{Status, TunnelArgs, VpnStatus};
 use obscuravpn_client::manager_cmd::{ManagerCmd, ManagerCmdErrorCode};
 
@@ -58,7 +60,7 @@ impl From<LinuxIpcError> for ClientError {
 
 pub async fn run(cmd: ClientCommand) -> Result<(), ClientError> {
     match cmd {
-        ClientCommand::AddOperator { users } => crate::add_operator::run_add_operator(users).await,
+        ClientCommand::AddOperator { users } => add_operator::run_add_operator(users).await,
         ClientCommand::Login(args) => login(args).await,
         ClientCommand::Connect(_args) => go_to_target_state(Some(TunnelArgs { exit: ExitSelector::Any {} })).await,
         ClientCommand::Disconnect(_args) => go_to_target_state(None).await,

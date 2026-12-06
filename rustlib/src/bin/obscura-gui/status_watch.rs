@@ -6,14 +6,14 @@ use tokio::sync::watch;
 use tokio_util::task::AbortOnDropHandle;
 use uuid::Uuid;
 
-use super::ipc::{LinuxIpcError, run_command};
-use super::status::{DebugBundleStatus, LinuxServiceDegradation, NavigationView, OsStatus, ServiceStatus};
-use super::systemd::SystemdUnitStatus;
-use super::{argv0, autostart, current_user_name};
-use crate::manager::Status;
-use crate::manager_cmd::ManagerCmd;
-use crate::ui_config::ColorScheme;
-use crate::version::release_version;
+use crate::status::{DebugBundleStatus, LinuxServiceDegradation, NavigationView, OsStatus, ServiceStatus};
+use crate::systemd::SystemdUnitStatus;
+use crate::{argv0, autostart, current_user_name};
+use obscuravpn_client::linux::ui::ipc::{LinuxIpcError, run_command};
+use obscuravpn_client::manager::Status;
+use obscuravpn_client::manager_cmd::ManagerCmd;
+use obscuravpn_client::ui_config::ColorScheme;
+use obscuravpn_client::version::release_version;
 
 pub struct GuiStatusWatch {
     tx: watch::Sender<OsStatus>,

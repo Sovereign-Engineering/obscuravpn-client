@@ -1,4 +1,4 @@
-use crate::service::os::linux::start_error::LinuxServiceStartError;
+use crate::linux::start_error::LinuxServiceStartError;
 use std::fs::{File, TryLockError};
 use std::io::ErrorKind;
 

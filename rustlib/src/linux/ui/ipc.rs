@@ -1,57 +1,10 @@
+use crate::linux::ipc::{LIVE_GROUPS_SOCKET_PATH, LinuxIpcHeader, SOCKET_PATH};
+use crate::manager_cmd::{ManagerCmd, ManagerCmdErrorCode};
+use crate::version::release_version;
 use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
 use std::io::ErrorKind;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::UnixStream;
-
-use crate::int_helper::u32_into_usize;
-use crate::manager_cmd::{ManagerCmd, ManagerCmdErrorCode};
-use crate::version::release_version;
-
-pub const SOCKET_PATH: &str = "/run/obscura.sock";
-
-/// Serves the same protocol as [`SOCKET_PATH`], but is connectable by everyone. The service only grants access if the peer uid is a current member of the service's group in the user database, so membership changes take effect without re-login.
-pub const LIVE_GROUPS_SOCKET_PATH: &str = "/run/obscura-live-groups.sock";
-
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct LinuxIpcHeader {
-    pub version: String,
-    #[serde(default)]
-    pub denied: bool,
-}
-
-const MAX_HEADER_LEN: u32 = 4096;
-
-impl LinuxIpcHeader {
-    pub async fn write<W: AsyncWriteExt + Unpin>(&self, writer: &mut W) -> std::io::Result<()> {
-        let json = serde_json::to_vec(self)?;
-        let len: u32 = json.len().try_into().map_err(std::io::Error::other)?;
-        let mut message = Vec::with_capacity(4 + json.len());
-        message.extend_from_slice(&len.to_be_bytes());
-        message.extend_from_slice(&json);
-        writer.write_all(&message).await
-    }
-
-    async fn read<R: AsyncReadExt + Unpin>(reader: &mut R) -> Result<Self, ()> {
-        let mut len = [0u8; 4];
-        reader.read_exact(&mut len).await.map_err(|error| {
-            tracing::error!(message_id = "pY7wKn2V", ?error, "failed to read IPC header length");
-        })?;
-        let len = u32::from_be_bytes(len);
-        if len > MAX_HEADER_LEN {
-            tracing::error!(message_id = "eJ5wQc8N", len, "IPC header length exceeds limit");
-            return Err(());
-        }
-        let mut json = vec![0; u32_into_usize(len)];
-        reader.read_exact(&mut json).await.map_err(|error| {
-            tracing::error!(message_id = "aY3fVm7T", ?error, "failed to read IPC header");
-        })?;
-        serde_json::from_slice(&json).map_err(|error| {
-            tracing::error!(message_id = "rD6kXb2S", ?error, "failed to parse IPC header");
-        })
-    }
-}
 
 #[derive(Debug)]
 pub enum LinuxIpcError {

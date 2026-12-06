@@ -141,15 +141,15 @@
 //! }
 //! ```
 
-use crate::service::os::linux::TrafficPolicy;
-use crate::service::os::linux::fd_store::FdStore;
+use crate::int_helper::{try_c_int_into_u8, try_c_int_into_u16, try_c_int_into_u32, u32_into_usize};
+use crate::linux::TrafficPolicy;
+use crate::linux::fd_store::FdStore;
+use crate::local_network::{LAN_V4, LAN_V6};
+use crate::net::FWMARK;
 use ipnetwork::Ipv6Network;
 use nix::errno::Errno;
 use nix::fcntl::{FcntlArg, OFlag, fcntl};
 use nix::sys::socket::{AddressFamily, MsgFlags, NetlinkAddr, SockFlag, SockProtocol, SockType, bind, getsockname, recv, send, socket};
-use obscuravpn_client::int_helper::{try_c_int_into_u8, try_c_int_into_u16, try_c_int_into_u32, u32_into_usize};
-use obscuravpn_client::local_network::{LAN_V4, LAN_V6};
-use obscuravpn_client::net::FWMARK;
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::os::fd::{AsFd, AsRawFd, OwnedFd};

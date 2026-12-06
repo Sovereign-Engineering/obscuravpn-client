@@ -43,7 +43,7 @@ except ImportError:
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-TRAY_SVG_DIR = REPO_ROOT / "rustlib" / "tray-icons"
+TRAY_SVG_DIR = REPO_ROOT / "rustlib" / "src" / "bin" / "obscura-gui" / "tray-icons"
 WINDOWS_TRAY_ASSETS_DIR = REPO_ROOT / "windows" / "obscura-client" / "Assets" / "Tray"
 
 # Covers 100%/125%/150%/200%/250%/300%/400% DPI scaling for a 16-logical-pixel tray slot.

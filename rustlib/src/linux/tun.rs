@@ -1,18 +1,17 @@
-use crate::service::os::linux::Ipv6Support;
+use crate::config::{LocalNetworkAccess, TailscaleBypass, WireGuardBypass};
+use crate::linux::Ipv6Support;
+use crate::net::NetworkInterface;
+use crate::network_config::{DnsContentBlock, OsNetworkConfig};
+use crate::os::packet_buffer::PacketBuffer;
+use crate::positive_u31::PositiveU31;
+use crate::quicwg::QuicWgConnPacketSender;
+use crate::rate_limited_log;
+use crate::tokio::AbortOnDrop;
 use bytes::Bytes;
 use ipnetwork::Ipv6Network;
-use obscuravpn_client::config::{LocalNetworkAccess, TailscaleBypass, WireGuardBypass};
-use obscuravpn_client::net::NetworkInterface;
-use obscuravpn_client::network_config::{DnsContentBlock, OsNetworkConfig};
-use obscuravpn_client::os::packet_buffer::PacketBuffer;
-use obscuravpn_client::positive_u31::PositiveU31;
-use obscuravpn_client::rate_limited_log;
 use std::io::ErrorKind::{AddrNotAvailable, AlreadyExists, WouldBlock};
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::{Arc, Mutex};
-
-use obscuravpn_client::quicwg::QuicWgConnPacketSender;
-use obscuravpn_client::tokio::AbortOnDrop;
 use std::time::Duration;
 
 const TUN_MIN_LOG_SILENCE: Duration = Duration::from_secs(5);

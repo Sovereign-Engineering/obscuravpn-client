@@ -1,7 +1,7 @@
-use crate::service::os::linux::network_manager;
 use clap::ValueEnum;
 
-pub mod resolved;
+pub mod network_manager;
+pub mod systemd_resolved;
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
 pub enum DnsManagerArg {
@@ -20,7 +20,7 @@ pub enum DnsManager {
 
 pub async fn choose_dns_manager(dns_manager_arg: DnsManagerArg) -> Result<DnsManager, ()> {
     let network_manager = network_manager::detect().await;
-    let resolved = resolved::detect().await;
+    let resolved = systemd_resolved::detect().await;
 
     let choice = match dns_manager_arg {
         DnsManagerArg::Disabled => Ok(DnsManager::Disabled),

@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use crate::manager::{Status, VpnStatus};
-use crate::ui_config::ColorScheme;
-use crate::version::release_version;
+use obscuravpn_client::manager::{Status, VpnStatus};
+use obscuravpn_client::ui_config::ColorScheme;
+use obscuravpn_client::version::release_version;
 use strum::IntoEnumIterator;
 use uuid::Uuid;
 

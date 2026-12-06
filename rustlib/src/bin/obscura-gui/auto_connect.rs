@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
-use obscuravpn_client::linux::ipc::run_command;
-use obscuravpn_client::linux::status::ServiceStatus;
-use obscuravpn_client::linux::status_watch::GuiStatusWatch;
+use crate::status::ServiceStatus;
+use crate::status_watch::GuiStatusWatch;
+use obscuravpn_client::linux::ui::ipc::run_command;
 use obscuravpn_client::manager::{TunnelArgs, VpnStatus};
 use obscuravpn_client::manager_cmd::ManagerCmd;
 

@@ -67,7 +67,7 @@ pub async fn populate_debug_tasks(dir: &Utf8Path, side: DebugBundleSide, backend
     #[cfg(target_os = "windows")]
     {
         add_task(&mut tasks, dir, side, "network-adapters", async {
-            tokio::task::spawn_blocking(crate::os::windows::adapters::list_network_adapters)
+            tokio::task::spawn_blocking(crate::windows::adapters::list_network_adapters)
                 .await?
                 .map_err(Into::into)
         });
@@ -97,7 +97,7 @@ pub async fn populate_debug_tasks(dir: &Utf8Path, side: DebugBundleSide, backend
         .chain(backend_addrs)
         .collect();
         add_task(&mut tasks, dir, side, "best-route", async move {
-            Ok(tokio::task::spawn_blocking(move || crate::os::windows::routes::best_routes(&destinations)).await?)
+            Ok(tokio::task::spawn_blocking(move || crate::windows::routes::best_routes(&destinations)).await?)
         });
     }
     join_all(tasks).await;

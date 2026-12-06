@@ -1,8 +1,8 @@
+use crate::net::NetworkInterface;
+use crate::positive_u31::PositiveU31;
+use crate::tokio::AbortOnDrop;
 use anyhow::{Context, anyhow, bail};
 use futures::{StreamExt, TryStreamExt};
-use obscuravpn_client::net::NetworkInterface;
-use obscuravpn_client::positive_u31::PositiveU31;
-use obscuravpn_client::tokio::AbortOnDrop;
 use rtnetlink::RouteMessageBuilder;
 use rtnetlink::constants::RTMGRP_IPV4_ROUTE;
 use rtnetlink::packet_route::link::{LinkAttribute, LinkMessage};

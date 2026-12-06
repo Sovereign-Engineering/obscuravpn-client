@@ -1,28 +1,35 @@
 mod auto_connect;
+mod autostart;
+mod debug_bundle;
 mod error;
+mod exit_list_watch;
+mod file_manager;
 mod fix;
 mod gtk_gui;
+mod status;
+mod status_watch;
+mod systemd;
+mod tray;
 mod webview;
 mod webview_cmd;
 
 use camino::Utf8PathBuf;
 use clap::{Parser, Subcommand};
+use debug_bundle::GuiDebugBundler;
+use exit_list_watch::GuiExitListWatch;
 use gtk_gui::run_gtk_app;
 use nix::fcntl::{Flock, FlockArg};
-use obscuravpn_client::linux::argv0;
-use obscuravpn_client::linux::debug_bundle::GuiDebugBundler;
-use obscuravpn_client::linux::exit_list_watch::GuiExitListWatch;
-use obscuravpn_client::linux::status_watch::GuiStatusWatch;
-use obscuravpn_client::linux::tray::spawn_tray;
-use obscuravpn_client::linux::{ui_config_dir, ui_log_dir};
+use obscuravpn_client::linux::ui::{ui_config_dir, ui_log_dir};
 use obscuravpn_client::logging::{self, LogPersistence};
 use obscuravpn_client::ui_config::UiConfigHandle;
 use obscuravpn_client::version::release_version;
+use status_watch::GuiStatusWatch;
 use std::marker::PhantomData;
 use std::os::unix::process::CommandExt;
 use std::process::Command;
 use std::process::ExitCode;
 use std::sync::Arc;
+use tray::spawn_tray;
 
 #[derive(Parser)]
 #[command(name = "obscura-gui", version = release_version())]
@@ -138,4 +145,22 @@ fn restart() -> ExitCode {
     let error = Command::new(&invocation_path).exec();
     tracing::error!(message_id = "nK6rYw2P", ?error, "failed to restart GUI: {error}");
     ExitCode::FAILURE
+}
+
+pub(crate) fn argv0() -> Option<std::path::PathBuf> {
+    std::env::args_os().next().map(std::path::PathBuf::from)
+}
+
+pub(crate) async fn current_user_name() -> Option<String> {
+    let user = tokio::task::spawn_blocking(|| nix::unistd::User::from_uid(nix::unistd::getuid()))
+        .await
+        .map_err(|error| tracing::error!(message_id = "bW5nTk8D", %error, "task resolving current user failed"))
+        .ok()?
+        .map_err(|error| tracing::error!(message_id = "rV2mXs7J", %error, "failed to resolve current user"))
+        .ok()?;
+    let Some(user) = user else {
+        tracing::error!(message_id = "kD9pQf4Y", "current user does not exist");
+        return None;
+    };
+    Some(user.name)
 }

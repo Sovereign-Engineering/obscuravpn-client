@@ -1,8 +1,8 @@
 use std::io::ErrorKind;
 
-use super::status::LoginItemStatus;
-use super::user_config_dir;
+use crate::status::LoginItemStatus;
 use camino::Utf8PathBuf;
+use obscuravpn_client::linux::ui::user_config_dir;
 
 const ENTRY_FILE_NAME: &str = "net.obscura.vpn.gui.desktop";
 const ENTRY: &str = include_str!("autostart.desktop");

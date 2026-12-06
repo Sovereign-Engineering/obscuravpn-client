@@ -1,6 +1,6 @@
-use obscuravpn_client::net::NetworkInterface;
-use obscuravpn_client::os::windows::adapters::{NetworkAdapter, list_network_adapters};
-use obscuravpn_client::positive_u31::PositiveU31;
+use crate::net::NetworkInterface;
+use crate::positive_u31::PositiveU31;
+use crate::windows::adapters::{NetworkAdapter, list_network_adapters};
 use std::net::{IpAddr, Ipv4Addr};
 use std::time::Duration;
 use tokio::sync::watch::{Receiver, Sender, channel};

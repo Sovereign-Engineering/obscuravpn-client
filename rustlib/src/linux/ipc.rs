@@ -1,13 +1,13 @@
-use crate::service::os::MAX_IPC_MESSAGE_LEN;
-use crate::service::os::linux::service_lock::ServiceLock;
-use crate::service::os::linux::start_error::LinuxServiceStartError;
+use crate::int_helper::u32_into_usize;
+use crate::linux::service_lock::ServiceLock;
+use crate::linux::start_error::LinuxServiceStartError;
+use crate::manager_cmd::PeerUid;
+use crate::os::MAX_IPC_MESSAGE_LEN;
+use crate::version::release_version;
 use flume::{Receiver, Sender, bounded};
 use nix::sys::stat::Mode;
 use nix::unistd::{Gid, Uid, User, getgrouplist};
-use obscuravpn_client::int_helper::u32_into_usize;
-use obscuravpn_client::linux::ipc::{LIVE_GROUPS_SOCKET_PATH, LinuxIpcHeader, SOCKET_PATH};
-use obscuravpn_client::manager_cmd::PeerUid;
-use obscuravpn_client::version::release_version;
+use serde::{Deserialize, Serialize};
 use std::ffi::CString;
 use std::fs;
 use std::io::ErrorKind;
@@ -16,6 +16,51 @@ use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::oneshot;
+
+pub const SOCKET_PATH: &str = "/run/obscura.sock";
+
+/// Serves the same protocol as [`SOCKET_PATH`], but is connectable by everyone. The service only grants access if the peer uid is a current member of the service's group in the user database, so membership changes take effect without re-login.
+pub const LIVE_GROUPS_SOCKET_PATH: &str = "/run/obscura-live-groups.sock";
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LinuxIpcHeader {
+    pub version: String,
+    #[serde(default)]
+    pub denied: bool,
+}
+
+const MAX_HEADER_LEN: u32 = 4096;
+
+impl LinuxIpcHeader {
+    pub async fn write<W: AsyncWriteExt + Unpin>(&self, writer: &mut W) -> std::io::Result<()> {
+        let json = serde_json::to_vec(self)?;
+        let len: u32 = json.len().try_into().map_err(std::io::Error::other)?;
+        let mut message = Vec::with_capacity(4 + json.len());
+        message.extend_from_slice(&len.to_be_bytes());
+        message.extend_from_slice(&json);
+        writer.write_all(&message).await
+    }
+
+    pub async fn read<R: AsyncReadExt + Unpin>(reader: &mut R) -> Result<Self, ()> {
+        let mut len = [0u8; 4];
+        reader.read_exact(&mut len).await.map_err(|error| {
+            tracing::error!(message_id = "pY7wKn2V", ?error, "failed to read IPC header length");
+        })?;
+        let len = u32::from_be_bytes(len);
+        if len > MAX_HEADER_LEN {
+            tracing::error!(message_id = "eJ5wQc8N", len, "IPC header length exceeds limit");
+            return Err(());
+        }
+        let mut json = vec![0; u32_into_usize(len)];
+        reader.read_exact(&mut json).await.map_err(|error| {
+            tracing::error!(message_id = "aY3fVm7T", ?error, "failed to read IPC header");
+        })?;
+        serde_json::from_slice(&json).map_err(|error| {
+            tracing::error!(message_id = "rD6kXb2S", ?error, "failed to parse IPC header");
+        })
+    }
+}
 
 pub struct LinuxIpcRequest {
     pub message: Vec<u8>,

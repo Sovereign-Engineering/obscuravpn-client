@@ -25,10 +25,10 @@
 //! default dev obscuravpn proto 111
 //! ```
 
-use crate::service::os::linux::{Ipv6Support, TrafficPolicy};
+use crate::linux::{Ipv6Support, TrafficPolicy};
+use crate::net::{FWMARK, NetworkInterface};
+use crate::tokio::AbortOnDrop;
 use futures::StreamExt;
-use obscuravpn_client::net::{FWMARK, NetworkInterface};
-use obscuravpn_client::tokio::AbortOnDrop;
 use rtnetlink::constants::{RTMGRP_IPV4_ROUTE, RTMGRP_IPV4_RULE, RTMGRP_IPV6_ROUTE};
 use rtnetlink::packet_route::AddressFamily;
 use rtnetlink::packet_route::route::{RouteAttribute, RouteHeader, RouteMessage, RouteProtocol};

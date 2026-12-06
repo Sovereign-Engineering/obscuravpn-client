@@ -6,9 +6,9 @@ use tokio::sync::watch;
 use tokio::time::sleep;
 use tokio_util::task::AbortOnDropHandle;
 
-use super::ipc::run_command;
-use crate::cached_value::CachedValue;
-use crate::manager_cmd::ManagerCmd;
+use obscuravpn_client::cached_value::CachedValue;
+use obscuravpn_client::linux::ui::ipc::run_command;
+use obscuravpn_client::manager_cmd::ManagerCmd;
 
 pub struct GuiExitListWatch {
     tx: watch::Sender<Option<Arc<ExitList>>>,

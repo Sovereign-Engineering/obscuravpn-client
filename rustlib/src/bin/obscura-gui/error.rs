@@ -1,4 +1,4 @@
-use obscuravpn_client::linux::ipc::LinuxIpcError;
+use obscuravpn_client::linux::ui::ipc::LinuxIpcError;
 use obscuravpn_client::manager_cmd::ManagerCmdErrorCode;
 
 #[derive(Debug, Clone, Copy, strum::IntoStaticStr)]

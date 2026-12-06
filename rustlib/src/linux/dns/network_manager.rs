@@ -1,7 +1,7 @@
-use crate::service::os::linux::Ipv6Support;
-use obscuravpn_client::config::{LocalNetworkAccess, TailscaleBypass, WireGuardBypass};
-use obscuravpn_client::net::NetworkInterface;
-use obscuravpn_client::network_config::{DnsContentBlock, OsNetworkConfig};
+use crate::config::{LocalNetworkAccess, TailscaleBypass, WireGuardBypass};
+use crate::linux::Ipv6Support;
+use crate::net::NetworkInterface;
+use crate::network_config::{DnsContentBlock, OsNetworkConfig};
 use semver::Version;
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr};

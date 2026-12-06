@@ -162,8 +162,7 @@
             root = ./rustlib;
             fileset = lib.fileset.unions [
               ./rustlib/gen-gresource-xml.py
-              ./rustlib/src/gui/icons.gresource.xml
-              ./rustlib/src/gui/icons
+              ./rustlib/src/bin/obscura-gui/sidebar-icons
             ];
           };
           nativeBuildInputs = with pkgs; [
@@ -173,7 +172,7 @@
           ];
           buildPhase = ''
             runHook preBuild
-            glib-compile-resources --sourcedir=src/gui --target=icons.gresource src/gui/icons.gresource.xml
+            glib-compile-resources --sourcedir=src/bin/obscura-gui/sidebar-icons --target=sidebar-icons.gresource src/bin/obscura-gui/sidebar-icons/gresource.xml
             python3 gen-gresource-xml.py ${web-linux} webui.generated.xml
             glib-compile-resources --target=webui.gresource webui.generated.xml
             runHook postBuild
@@ -181,7 +180,7 @@
           installPhase = ''
             runHook preInstall
             mkdir -p "$out"
-            cp icons.gresource webui.gresource "$out"/
+            cp sidebar-icons.gresource webui.gresource "$out"/
             runHook postInstall
           '';
         };
@@ -268,8 +267,8 @@
               ];
             };
             buildPhaseCargoCommand = ''
-              mkdir -p src/bin/obscura
-              touch src/bin/obscura/main.rs src/lib.rs
+              mkdir -p src/bin/obscura src/bin/obscura-gui
+              touch src/bin/obscura/main.rs src/bin/obscura-gui/main.rs src/lib.rs
               cp ${./LICENSE} ../LICENSE
               cargo-about generate --format=json --fail >"$out"
             '';

@@ -1,33 +1,36 @@
+pub mod debug_bundle;
 pub mod dns;
 mod fd_store;
 pub mod ipc;
 mod netfilter;
-mod network_manager;
-pub mod routes;
+mod routes;
 mod service_lock;
 pub mod start_error;
-pub mod tun;
+mod tun;
+pub mod ui;
 
-use crate::service::os::linux::dns::{DnsManager, DnsManagerArg, choose_dns_manager, resolved};
-use crate::service::os::linux::fd_store::FdStore;
-use crate::service::os::linux::ipc::ServiceIpc;
-use crate::service::os::linux::netfilter::NftTable;
-use crate::service::os::linux::routes::preferred_interface::watch_preferred_network_interface;
-use crate::service::os::linux::routes::traffic_capture_routes::{enable_src_valid_mark, spawn_route_enforcer};
-use crate::service::os::linux::service_lock::ServiceLock;
-use crate::service::os::linux::tun::Tun;
+use crate::linux::dns::{DnsManager, DnsManagerArg, choose_dns_manager, network_manager, systemd_resolved};
+use crate::linux::fd_store::FdStore;
+use crate::linux::ipc::ServiceIpc;
+use crate::linux::netfilter::NftTable;
+use crate::linux::routes::preferred_interface::watch_preferred_network_interface;
+use crate::linux::routes::traffic_capture_routes::{enable_src_valid_mark, spawn_route_enforcer};
+use crate::linux::service_lock::ServiceLock;
+use crate::linux::tun::Tun;
+use crate::manager_cmd::{ManagerCmd, ManagerCmdErrorCode, ManagerCmdOk, PeerUid};
+use crate::net::NetworkInterface;
+use crate::network_config::OsNetworkConfig;
+use crate::os::os_trait::Os;
+use crate::quicwg::QuicWgConnPacketSender;
 use bytes::Bytes;
 use nix::errno::Errno;
 use nix::sys::socket::{AddressFamily, SockFlag, SockType, socket};
-use obscuravpn_client::manager_cmd::{ManagerCmd, ManagerCmdErrorCode, ManagerCmdOk, PeerUid};
-use obscuravpn_client::net::NetworkInterface;
-use obscuravpn_client::network_config::OsNetworkConfig;
-use obscuravpn_client::os::os_trait::Os;
-use obscuravpn_client::quicwg::QuicWgConnPacketSender;
 pub use start_error::LinuxServiceStartError;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use tokio::sync::Mutex;
 use tokio::sync::watch::{Receiver, Sender};
+
+pub const UNIT_NAME: &str = "obscura.service";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ipv6Support {
@@ -140,9 +143,9 @@ impl Os for LinuxOsImpl {
             dns_manager => {
                 if dns_manager.is_resolved() {
                     if network_config.use_system_dns {
-                        result = result.and(resolved::reset_dns(&tun).await);
+                        result = result.and(systemd_resolved::reset_dns(&tun).await);
                     } else {
-                        result = result.and(resolved::set_dns(&tun, &network_config.dns).await);
+                        result = result.and(systemd_resolved::set_dns(&tun, &network_config.dns).await);
                     }
                 }
             }
@@ -169,7 +172,7 @@ impl Os for LinuxOsImpl {
             DnsManager::NetworkManager => result = result.and(network_manager::reset_dns(&tun, self.ipv6_support).await),
             dns_manager => {
                 if dns_manager.is_resolved() {
-                    result = result.and(resolved::reset_dns(&tun).await);
+                    result = result.and(systemd_resolved::reset_dns(&tun).await);
                 }
             }
         }

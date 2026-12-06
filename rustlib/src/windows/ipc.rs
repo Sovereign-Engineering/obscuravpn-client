@@ -1,7 +1,7 @@
 use super::start_error::WindowsServiceStartError;
-use crate::service::os::MAX_IPC_MESSAGE_LEN;
+use crate::int_helper::u32_into_usize;
+use crate::os::MAX_IPC_MESSAGE_LEN;
 use flume::{Receiver, Sender, bounded};
-use obscuravpn_client::int_helper::u32_into_usize;
 use std::ffi::c_void;
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -11,7 +11,7 @@ use windows::Win32::Security::SECURITY_ATTRIBUTES;
 
 #[cfg(not(debug_assertions))]
 use super::PACKAGE_FAMILY_NAME;
-use obscuravpn_client::os::windows::sddl::{DACL, FileRights, Inherit, SA_LENGTH, SecurityDescriptor, Trustee};
+use crate::windows::sddl::{DACL, FileRights, Inherit, SA_LENGTH, SecurityDescriptor, Trustee};
 
 pub const PIPE_NAME: &str = r"\\.\pipe\obscuravpn";
 /// Drop a connected client that doesn't send a full message within this window.

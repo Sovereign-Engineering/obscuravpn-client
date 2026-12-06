@@ -1,7 +1,8 @@
 use std::time::Duration;
 
-use obscuravpn_client::linux::current_user_name;
-use obscuravpn_client::linux::systemd::{SystemdUnitStatus, UNIT_NAME};
+use crate::current_user_name;
+use crate::systemd::SystemdUnitStatus;
+use obscuravpn_client::linux::UNIT_NAME;
 use tokio::process::Command;
 use tokio::time::Instant;
 

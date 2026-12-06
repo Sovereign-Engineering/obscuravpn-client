@@ -1,11 +1,11 @@
+use crate::autostart;
+use crate::debug_bundle::{DebugBundleError, GuiDebugBundler};
 use crate::error::LinuxErrorCode;
+use crate::file_manager::reveal_item_in_dir;
 use crate::fix::{add_operator, restart_service};
-use obscuravpn_client::linux::autostart;
-use obscuravpn_client::linux::debug_bundle::{DebugBundleError, GuiDebugBundler};
-use obscuravpn_client::linux::file_manager::reveal_item_in_dir;
-use obscuravpn_client::linux::ipc::run_command;
-use obscuravpn_client::linux::status::NavigationView;
-use obscuravpn_client::linux::status_watch::GuiStatusWatch;
+use crate::status::NavigationView;
+use crate::status_watch::GuiStatusWatch;
+use obscuravpn_client::linux::ui::ipc::run_command;
 use obscuravpn_client::manager::TunnelArgs;
 use obscuravpn_client::manager_cmd::ManagerCmd;
 use obscuravpn_client::ui_config::{ColorScheme, UiConfigHandle};

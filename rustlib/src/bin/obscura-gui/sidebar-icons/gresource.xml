@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/com/obscura/vpn/icons/scalable/actions">
+    <file preprocess="xml-stripblanks">obscura-connection-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">obscura-location-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">obscura-account-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">obscura-settings-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">obscura-apps-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">obscura-about-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">obscura-help-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">obscura-developer-symbolic.svg</file>
+  </gresource>
+</gresources>

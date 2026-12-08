@@ -45,7 +45,14 @@ pub extern "C" fn JNI_OnLoad(_vm: *mut jni::sys::JavaVM, _reserved: *mut c_void)
 }
 
 fn initialize(env: &mut JNIEnv, j_config_dir: &JString, j_user_agent: &JString, class_cache: Arc<ClassCache>) -> anyhow::Result<Global> {
-    let runtime = Runtime::new().expect("Failed to create tokio runtime");
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        // The default is to create a worker thread for each core, but we reduce that because:
+        // 1. This significantly reduces quinn lock contention.
+        // 2. Busier threads are more likely to be scheduled onto larger cores.
+        .worker_threads(2)
+        .enable_all()
+        .build()
+        .expect("Failed to create tokio runtime");
     let _runtime_guard = runtime.enter();
     let config_dir = Utf8JavaStr::new(env, j_config_dir, "j_config_dir", "INsGbyhM")?;
     let user_agent = Utf8JavaStr::new(env, j_user_agent, "j_user_agent", "NXCS11u3")?;
@@ -104,25 +111,27 @@ fn json_ffi(global: &'static Global, env: &mut JNIEnv, j_json_cmd: &JString, j_f
     let jvm = env.get_java_vm()?;
     tokio::spawn(async move {
         let result = cmd.run(&global.manager, None).await;
-        // This attaches the current thread to the JVM for the entire life of
-        // the thread, which is significantly more performant than
-        // attaching/detaching on each use. This will be a no-op if already
-        // attached.
-        //
-        // Since it's attached as a "daemon thread", the life of this thread
-        // won't extend the life of the JVM.
-        match jvm.attach_current_thread_as_daemon() {
-            Ok(mut env) => {
-                if let Err(error) = signal_json_ffi_future(&global.class_cache, &mut env, j_future.as_obj(), result) {
-                    tracing::error!(message_id = "OY0SMEhn", ?error, "failed to signal Java future");
+        tokio::task::spawn_blocking(move || {
+            // This attaches the current thread to the JVM for the entire life
+            // of the thread, which is significantly more performant than
+            // attaching/detaching on each use. This will be a no-op if already
+            // attached.
+            //
+            // Since it's attached as a "daemon thread", the life of this thread
+            // won't extend the life of the JVM.
+            match jvm.attach_current_thread_as_daemon() {
+                Ok(mut env) => {
+                    if let Err(error) = signal_json_ffi_future(&global.class_cache, &mut env, j_future.as_obj(), result) {
+                        tracing::error!(message_id = "OY0SMEhn", ?error, "failed to signal Java future");
+                    }
                 }
-            }
-            Err(error) => {
-                tracing::error!(message_id = "Wg0053Pz", ?error, "failed to attach thread to JVM");
-                // We can't interact with the JVM to throw an exception or
-                // call methods on the Java future, so we have to give up.
-            }
-        };
+                Err(error) => {
+                    tracing::error!(message_id = "Wg0053Pz", ?error, "failed to attach thread to JVM");
+                    // We can't interact with the JVM to throw an exception or
+                    // call methods on the Java future, so we have to give up.
+                }
+            };
+        });
     });
     Ok(())
 }

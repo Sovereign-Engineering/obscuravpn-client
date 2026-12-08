@@ -49,7 +49,7 @@ impl Os for AndroidOsImpl {
                 (tun, Ok(()))
             }
             Err(tun) => {
-                tracing::error!(message_id = "rS9cUd5v", "failed to spawn TUN reader");
+                tracing::error!(message_id = "rS9cUd5v", "failed to spawn TUN reader or writer");
                 (tun, Err(()))
             }
         };
@@ -64,7 +64,7 @@ impl Os for AndroidOsImpl {
 
     fn packet_for_os(&self, packet: Bytes) {
         if let Some(tun) = &*self.tun.lock().unwrap() {
-            tun.write(&packet);
+            tun.write(packet);
         }
     }
 }

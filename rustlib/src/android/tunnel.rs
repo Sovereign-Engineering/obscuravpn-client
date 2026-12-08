@@ -4,27 +4,26 @@ use crate::{
     rate_limited_log,
     tokio::AbortOnDrop,
 };
+use bytes::Bytes;
 use nix::{errno::Errno, unistd};
 use std::{os::fd::OwnedFd, sync::Arc, time::Duration};
 use tokio::io::unix::AsyncFd;
 
+const TUN_WRITE_BUF_LEN: usize = 4096;
 const TUN_MIN_LOG_SILENCE: Duration = Duration::from_secs(5);
 
-pub struct Tun {
-    fd: Arc<OwnedFd>,
-    _read_loop_task: Option<AbortOnDrop>,
+struct TunInner {
+    write_buf_tx: std::sync::mpsc::SyncSender<Bytes>,
+    _read_loop_task: AbortOnDrop,
 }
 
-impl Tun {
-    pub fn spawn(fd: OwnedFd, tunnel: QuicWgConnPacketSender) -> Result<Self, Self> {
-        let fd = Arc::new(fd);
-        let fd_watcher = match AsyncFd::new(fd.clone()) {
-            Ok(fd_watcher) => fd_watcher,
-            Err(error) => {
+impl TunInner {
+    fn new(fd: &Arc<OwnedFd>, tunnel: QuicWgConnPacketSender) -> Option<Self> {
+        let fd_watcher = AsyncFd::new(fd.clone())
+            .inspect_err(|error| {
                 tracing::error!(message_id = "sPCZix4J", ?error, "failed to create fd watcher for tun reader: {error}");
-                return Err(Self { fd, _read_loop_task: None });
-            }
-        };
+            })
+            .ok()?;
         let read_loop_task = tokio::spawn(async move {
             let mut buf = Box::new([0; u16_into_usize(TUNNEL_MTU)]);
             loop {
@@ -49,22 +48,65 @@ impl Tun {
                     }
                 }
             }
-        });
-        Ok(Self { fd, _read_loop_task: Some(read_loop_task.into()) })
+        })
+        .into();
+        let (write_buf_tx, write_buf_rx) = std::sync::mpsc::sync_channel::<Bytes>(TUN_WRITE_BUF_LEN);
+        let fd = fd.clone();
+        std::thread::Builder::new()
+            .name("tun-writer".to_string())
+            .spawn(move || {
+                for packet in write_buf_rx {
+                    if packet.len() > usize::from(TUNNEL_MTU) {
+                        rate_limited_log!(
+                            TUN_MIN_LOG_SILENCE,
+                            tracing::warn!(message_id = "Yc1WxQBY", packet_size = packet.len(), "packet larger than MTU")
+                        );
+                    }
+                    if let Err(error) = unistd::write(&fd, &packet) {
+                        rate_limited_log!(
+                            TUN_MIN_LOG_SILENCE,
+                            tracing::error!(message_id = "W0sOhigq", ?error, "writing packet to tun failed")
+                        );
+                    }
+                }
+            })
+            .inspect_err(|error| {
+                tracing::error!(message_id = "KvTlYYVI", ?error, "failed to create writer thread: {error}");
+            })
+            .ok()?;
+        Some(Self { write_buf_tx, _read_loop_task: read_loop_task })
+    }
+}
+
+pub struct Tun {
+    _fd: Arc<OwnedFd>,
+    inner: Option<TunInner>,
+}
+
+impl Tun {
+    pub fn spawn(fd: OwnedFd, tunnel: QuicWgConnPacketSender) -> Result<Self, Self> {
+        let fd = Arc::new(fd);
+        let inner = TunInner::new(&fd, tunnel);
+        let this = Self { _fd: fd, inner };
+        match &this.inner {
+            Some(_) => Ok(this),
+            None => Err(this),
+        }
     }
 
-    pub fn write(&self, packet: &[u8]) {
-        if packet.len() > usize::from(TUNNEL_MTU) {
-            rate_limited_log!(
-                TUN_MIN_LOG_SILENCE,
-                tracing::warn!(message_id = "Yc1WxQBY", packet_size = packet.len(), "packet larger than MTU")
-            );
-        }
-        if let Err(error) = unistd::write(&self.fd, packet) {
-            rate_limited_log!(
-                TUN_MIN_LOG_SILENCE,
-                tracing::error!(message_id = "W0sOhigq", ?error, "writing packet to tun failed")
-            );
+    pub fn write(&self, packet: Bytes) {
+        let Some(inner) = &self.inner else {
+            rate_limited_log!(TUN_MIN_LOG_SILENCE, tracing::warn!(message_id = "HmsFIbqM", "no writer thread"));
+            return;
+        };
+        match inner.write_buf_tx.try_send(packet) {
+            Ok(()) => (),
+            Err(std::sync::mpsc::TrySendError::Disconnected(_)) => {
+                rate_limited_log!(TUN_MIN_LOG_SILENCE, tracing::warn!(message_id = "1LECPoVh", "receiver disconnected"))
+            }
+            Err(std::sync::mpsc::TrySendError::Full(_)) => {
+                rate_limited_log!(TUN_MIN_LOG_SILENCE, tracing::warn!(message_id = "jmcPeITe", "write buffer full"))
+            }
         }
     }
 }

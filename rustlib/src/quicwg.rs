@@ -754,11 +754,11 @@ impl QuicWgConnHandshaking {
     }
 
     fn rustls_config(relay_cert: CertificateDer<'static>) -> Result<rustls::ClientConfig, anyhow::Error> {
-        let default_provider = Arc::new(rustls::crypto::ring::default_provider());
-        let crypto = rustls::ClientConfig::builder_with_provider(default_provider.clone())
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+        let crypto = rustls::ClientConfig::builder_with_provider(provider.clone())
             .with_safe_default_protocol_versions()?
             .dangerous()
-            .with_custom_certificate_verifier(Arc::new(VerifyVpnServerCert { cert: relay_cert, provider: default_provider }))
+            .with_custom_certificate_verifier(Arc::new(VerifyVpnServerCert { cert: relay_cert, provider }))
             .with_no_client_auth();
         Ok(crypto)
     }

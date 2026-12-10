@@ -117,7 +117,7 @@ class ObscuraUIIOSViewAndTabsViewController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         if #available(iOS 26.0, *) {
-            self.insetBottom = self.showTabBar ? UIScreen.main.bounds.height - self.tabBar.frame.minY : self.view.safeAreaInsets.bottom
+            self.insetBottom = self.showTabBar ? self.view.bounds.height - self.tabBar.frame.minY : self.view.safeAreaInsets.bottom
             self.sendSafeArea()
         }
     }

@@ -116,13 +116,23 @@ class ObscuraUIIOSViewAndTabsViewController: UIViewController {
             object: nil
         )
     }
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
+    
+    private func updateInsets() {
         if #available(iOS 26.0, *) {
             self.insetBottom = self.showTabBar ? self.view.bounds.height - self.tabBar.frame.minY : self.view.safeAreaInsets.bottom
             self.sendSafeArea()
         }
+    }
+
+    // When `showTabBar` is false, our layout isn't detected as being constrained on the system safe area and therefore won't be invalidated when it changes (i.e. due to rotation or unfolding). Therefore, we need to explicitly listen to safe area changes and recompute our insets accordingly.
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        self.updateInsets()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        self.updateInsets()
     }
 
     private func setupTabBar() {

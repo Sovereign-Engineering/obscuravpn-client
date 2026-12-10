@@ -21,7 +21,10 @@ class ObscuraUIIOSViewAndTabsViewController: UIViewController {
 
     var showTabBar: Bool {
         didSet {
-            self.setupLayout()
+            // `updateUIViewController` sets this on every SwiftUI update (including rotation/fold trait changes). Rebuilding the layout mid-transition leads to races when calculating safe area insets.
+            if self.showTabBar != oldValue {
+                self.setupLayout()
+            }
         }
     }
 

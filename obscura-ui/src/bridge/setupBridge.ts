@@ -21,6 +21,21 @@ switch (PLATFORM) {
       },
     );
     break;
+  case Platform.Web:
+    // Vite removes the web bridge from a production build.
+    if (import.meta.env.DEV) {
+      const webBridge = import('./webBridge');
+      Object.assign(window, {
+        webkit: {
+          messageHandlers: {
+            commandBridge: {
+              postMessage: async (commandJson: string) => (await webBridge).runCommand(commandJson),
+            },
+          },
+        },
+      });
+    }
+    break;
 }
 
 const pending = new Map<number, PromiseWithResolvers<string>>();

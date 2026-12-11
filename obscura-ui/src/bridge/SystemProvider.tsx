@@ -9,6 +9,8 @@ export enum Platform {
   Android = 'android',
   Windows = 'windows',
   Linux = 'linux',
+  // A browser without a native app. Only `pnpm start:web` uses this platform.
+  Web = 'web',
 }
 
 export function systemName(): string {
@@ -23,6 +25,8 @@ export function systemName(): string {
       return "Windows";
     case Platform.Linux:
       return "Linux";
+    case Platform.Web:
+      return "Web";
   }
 }
 

@@ -80,7 +80,9 @@ class ObscuraUIIOSViewAndTabsViewController: UIViewController {
         // iOS also delivers keyboard notifications for keyboards belonging to other apps (e.g. when switching in from an app with its keyboard open, or in multitasking). Only our own keyboard should affect the inset.
         let isLocal = (notification.userInfo?[UIResponder.keyboardIsLocalUserInfoKey] as? Bool) ?? true
         guard isLocal else { return }
-        self.isKeyboardOpen = true
+        // On iPhone Duo, it's possible to receive `keyboardWillShow` notifications that are marked as local without the keyboard actually being visible. This can be reproduced by switching to an app that does use the keyboard and then switching back, and then the notification will be sent on rotation and other changes. To filter these notifications out, we check if the keyboard has a non-zero height.
+        let endFrame = (notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue
+        self.isKeyboardOpen = endFrame.map { $0.height > 0 } ?? true
         self.sendSafeArea()
     }
 

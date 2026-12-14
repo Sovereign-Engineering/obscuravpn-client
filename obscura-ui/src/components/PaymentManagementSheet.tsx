@@ -1,4 +1,4 @@
-import { Anchor, Box, Button, Divider, Group, Loader, Stack, Text, TextInput, UnstyledButton } from '@mantine/core';
+import { Anchor, Box, Button, Divider, Group, Loader, MantineStyleProps, Stack, Text, TextInput, UnstyledButton } from '@mantine/core';
 import { useContext, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import * as commands from '../bridge/commands';
@@ -118,7 +118,7 @@ function AccountInfoOverview({ accountInfo }: AccountInfoOverviewProps) {
   );
 }
 
-function InfoRow({ title, importance, dataBolded, data, dataColor }: RowProps) {
+function InfoRow({ title, importance, dataBolded, data, dataColor, dataFz }: RowProps) {
   return (
     <Group justify='space-between' wrap='nowrap'>
       <Text
@@ -132,6 +132,7 @@ function InfoRow({ title, importance, dataBolded, data, dataColor }: RowProps) {
         size={importance === 'high' ? 'md' : 'sm'}
         fw={dataBolded ? 700 : importance === 'medium' ? 500 : 400}
         c={dataColor || 'dimmed'}
+        fz={dataFz}
         ta='right'
       >
         {data}
@@ -148,6 +149,7 @@ interface RowProps {
   data?: React.ReactElement | string;
   dataBolded?: boolean;
   dataColor?: string;
+  dataFz?: MantineStyleProps['fz'];
 }
 
 type Section = React.ReactElement[];
@@ -303,7 +305,8 @@ function useBuildSections(accountInfo: AccountInfo): Section[] {
   const sections: Section[] = [];
 
   const formattedId = ObscuraAccount.formatPartialAccountId(ObscuraAccount.accountIdToString(accountInfo.id));
-  sections.push([<InfoRow title={t('Account ID')} importance='high' data={formattedId} />,],);
+  // Shrink the ID on narrow screens (i.e. folded iPhone Duo in portrait) so it doesn't overflow.
+  sections.push([<InfoRow title={t('Account ID')} importance='high' data={formattedId} dataFz={{ base: 'sm', xs: 'md' }} />,],);
   sections.push([<InfoRow title={t('Status')} importance='high' data={accountInfo.active ? t('Active') : t('Inactive')} dataColor={accountInfo.active ? 'green' : 'red'} />]);
 
   // Top Up Section

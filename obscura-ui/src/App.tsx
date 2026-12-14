@@ -60,7 +60,7 @@ export default function () {
     { component: Connection, path: '/connection', needsScroll: false, selfInsets: true },
     { component: DeveloperView, path: '/developer', needsScroll: true },
     { component: Location, path: '/location', needsScroll: true },
-    { component: Account, path: '/account', needsScroll: false },
+    { component: Account, path: '/account', needsScroll: true },
     { component: Help, path: '/help', needsScroll: false },
     { component: About, path: '/about', needsScroll: true },
     { component: Settings, path: '/settings', needsScroll: true },

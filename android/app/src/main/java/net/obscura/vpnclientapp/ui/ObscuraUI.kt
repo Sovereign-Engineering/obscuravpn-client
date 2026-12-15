@@ -2,6 +2,7 @@ package net.obscura.vpnclientapp.ui
 
 import android.content.Context
 import android.net.Uri
+import android.os.SystemClock
 import android.util.AttributeSet
 import android.widget.FrameLayout
 import androidx.core.graphics.Insets
@@ -10,6 +11,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withStarted
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +28,8 @@ import net.obscura.vpnclientapp.services.PATH_REQUEST_VPN_START
 import net.obscura.vpnclientapp.ui.bridge.WebCmdArgs
 
 private val log = Logger(ObscuraUI::class)
+
+private const val RENDER_PROCESS_CRASH_LOOP_INTERVAL_MS = 30_000L
 
 private fun viewFromId(id: Int) =
     when (id) {
@@ -57,7 +61,7 @@ private fun idFromView(view: OsStatus.NavigationView) =
 class ObscuraUI @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : FrameLayout(context, attrs) {
     private var purchaseTokenUploader: Job? = null
     private lateinit var osStatusManager: OsStatusManager
-    private lateinit var vpnStatusObserver: VpnStatusObserver
+    private var vpnStatusObserver: Job? = null
 
     val canGoBack
         get() = bottomNavigation.selectedItemId != R.id.nav_connection
@@ -67,6 +71,8 @@ class ObscuraUI @JvmOverloads constructor(context: Context, attrs: AttributeSet?
     private var loggedIn: Boolean = false
 
     private var webView: ObscuraWebView? = null
+    private var webViewCreator: Job? = null
+    private var lastRenderProcessCrashMs: Long? = null
 
     private fun setLoggedIn(loggedIn: Boolean) {
         this.bottomNavigation.visibility = if (loggedIn) VISIBLE else GONE
@@ -137,7 +143,7 @@ class ObscuraUI @JvmOverloads constructor(context: Context, attrs: AttributeSet?
 
         this.osStatusManager = osStatusManager
 
-        this.vpnStatusObserver =
+        val vpnStatusObserver =
             VpnStatusObserver(
                 binder,
                 object : VpnStatusObserver.Callback {
@@ -168,7 +174,10 @@ class ObscuraUI @JvmOverloads constructor(context: Context, attrs: AttributeSet?
                     }
                 },
             )
-        mainActivity.lifecycle.addObserver(this.vpnStatusObserver)
+        this.vpnStatusObserver =
+            mainActivity.lifecycleScope.launch {
+                mainActivity.repeatOnLifecycle(Lifecycle.State.STARTED) { vpnStatusObserver.observe() }
+            }
 
         this.bottomNavigation.setOnItemSelectedListener {
             log.debug("selected $it")
@@ -179,13 +188,53 @@ class ObscuraUI @JvmOverloads constructor(context: Context, attrs: AttributeSet?
             val view = viewFromId(this.bottomNavigation.selectedItemId)
             osStatusManager.update { this.navigationView = view }
         }
-        this.webView =
-            ObscuraWebView(WebCmdArgs(context, binder, mainActivity, osStatusManager, this)).also {
-                this.webViewContainer.addView(
-                    it,
-                    LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
-                )
+        this.createWebView(WebCmdArgs(context, binder, mainActivity, osStatusManager, this))
+    }
+
+    private fun createWebView(args: WebCmdArgs) {
+        // A new `WebView` starts a render process. Android stops the render process of a hidden `WebView` to release
+        // memory, so wait until the activity is visible.
+        this.webViewCreator =
+            args.mainActivity.lifecycleScope.launch {
+                args.mainActivity.withStarted {
+                    this@ObscuraUI.webView =
+                        ObscuraWebView(args).also {
+                            this@ObscuraUI.webViewContainer.addView(
+                                it,
+                                LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
+                            )
+                        }
+                }
             }
+    }
+
+    private fun destroyWebView() {
+        this.webViewCreator?.cancel(CancellationException("WebView destroyed"))
+        webViewContainer.removeAllViews()
+
+        this.webView?.bridge?.cancel()
+        this.webView?.destroy()
+        this.webView = null
+    }
+
+    fun onRenderProcessGone(args: WebCmdArgs, didCrash: Boolean) {
+        // A `WebView` without a render process cannot be used again.
+        this.destroyWebView()
+        // Android can stop the render process again and again when memory is low. Only a crash can be a crash loop.
+        if (didCrash) {
+            val now = SystemClock.elapsedRealtime()
+            val previous = this.lastRenderProcessCrashMs
+            this.lastRenderProcessCrashMs = now
+            if (previous != null && now - previous < RENDER_PROCESS_CRASH_LOOP_INTERVAL_MS) {
+                log.error("render process crashed again, finishing activity")
+                // `OsStatusManager` keeps the selected view after the activity is finished, but a new activity starts
+                // on the Connection tab.
+                if (this.canGoBack) this.goBack()
+                args.mainActivity.finish()
+                return
+            }
+        }
+        this.createWebView(args)
     }
 
     fun onResume() {
@@ -198,13 +247,10 @@ class ObscuraUI @JvmOverloads constructor(context: Context, attrs: AttributeSet?
 
     fun onDestroy() {
         this.purchaseTokenUploader?.cancel(CancellationException("UI destroyed"))
+        this.vpnStatusObserver?.cancel(CancellationException("UI destroyed"))
 
         bottomNavigation.visibility = GONE
-        webViewContainer.removeAllViews()
-
-        this.webView?.bridge?.cancel()
-        this.webView?.destroy()
-        this.webView = null
+        this.destroyWebView()
     }
 
     override fun invalidate() {

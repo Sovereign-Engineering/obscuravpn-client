@@ -1,9 +1,11 @@
 package net.obscura.vpnclientapp.ui
 
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.util.AttributeSet
 import android.webkit.ConsoleMessage
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebMessage
 import android.webkit.WebResourceRequest
@@ -72,19 +74,31 @@ constructor(
                                 if (request.url.host == ORIGIN.host) {
                                     log.warn("ignoring URL change: ${request.url.path}")
                                 } else {
-                                    context.startActivity(
-                                        Intent(
-                                            Intent.ACTION_VIEW,
-                                            if (request.url.scheme == "http") {
-                                                request.url.buildUpon().scheme("https").build()
-                                            } else {
-                                                request.url
-                                            },
+                                    try {
+                                        context.startActivity(
+                                            Intent(
+                                                Intent.ACTION_VIEW,
+                                                if (request.url.scheme == "http") {
+                                                    request.url.buildUpon().scheme("https").build()
+                                                } else {
+                                                    request.url
+                                                },
+                                            )
                                         )
-                                    )
+                                    } catch (_: ActivityNotFoundException) {
+                                        // Do not log the full URL. It can contain the account ID.
+                                        log.error("no app can open a ${request.url.scheme} URL")
+                                    }
                                 }
                             }
                             return request.isForMainFrame
+                        }
+
+                        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                            log.warn("render process gone, crashed: ${detail.didCrash()}")
+                            args.ui.onRenderProcessGone(args, detail.didCrash())
+                            // The default implementation stops the app process.
+                            return true
                         }
 
                         override fun shouldInterceptRequest(

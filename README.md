@@ -135,6 +135,30 @@ The Android app requires a special build of the Rust library and Obscura UI. The
 
 In order to iterate you can just repeat the steps. 1 and 2 are only required if you changed the UI or Rust core respectively but the final APK build must always be re-run.
 
+#### Windows Builds
+
+On Windows, you can build the debug APK without Nix.
+
+1. Do the [Windows setup](#for-windows). On a Windows host, the Rust build script reads the wintun DLL for each target.
+1. Install JDK 21.
+1. Install the Android SDK and the Android NDK, for example with [Android Studio](https://developer.android.com/studio). Set `ANDROID_HOME` to the SDK directory.
+1. Install cargo-ndk: `cargo install --locked cargo-ndk`
+1. Enable [Developer Mode](https://learn.microsoft.com/windows/apps/get-started/enable-your-device-for-development). Git can then create symbolic links.
+1. Replace the 2 placeholder files with symbolic links:
+    ```pwsh
+    git config core.symlinks true
+    Remove-Item android/app/src/main/assets/web, android/app/src/main/jniLibs/arm64-v8a/libobscuravpn_client.so
+    git checkout -- android/app/src/main
+    ```
+1. Build the APK:
+    ```pwsh
+    just android-apk
+    ```
+
+Gradle writes the APK to `android/app/build/outputs/apk/foss/debug/app-foss-debug.apk`.
+
+The Android build and the Windows client build use the same `obscura-ui/build` directory. Before you build with Android Studio, run `just web-bundle-build android` and `just android-rust`.
+
 #### Gradle Dependencies
 
 To ensure hermetic builds we pin our Gradle dependencies. If you change the dependencies you will need to regenerate the pin file.

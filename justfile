@@ -29,8 +29,8 @@ web-bundle-build:
 licenses-windows := "./windows/webui-build/licenses.json"
 
 [windows]
-web-bundle-build: gen-license
-	$env:OBS_WEB_PLATFORM = "windows"; $env:LICENSE_JSON = ".{{licenses-windows}}"; just "{{web-bundle-dir}}build"
+web-bundle-build platform="windows": gen-license
+	$env:OBS_WEB_PLATFORM = "{{platform}}"; $env:LICENSE_JSON = ".{{licenses-windows}}"; just "{{web-bundle-dir}}build"
 
 web-bundle-start:
 	just "{{web-bundle-dir}}"/start
@@ -85,6 +85,16 @@ gen-license-rust:
 
 fix-message-ids:
 	cargo run --manifest-path xtask/Cargo.toml -- fix rustlib
+
+# build the android rust library (requires cargo-ndk and the Android NDK)
+[windows]
+android-rust:
+	cd rustlib; cargo ndk -t arm64-v8a build --release --lib
+
+# build the android debug apk
+[windows]
+android-apk: (web-bundle-build "android") android-rust
+	cd android; ./gradlew.bat assembleFossDebug
 
 # run the rust service (requires sudo enabled or an admin terminal)
 [windows]

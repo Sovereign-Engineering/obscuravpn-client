@@ -1,0 +1,2 @@
+# Git for Windows cannot find the link type when the link target does not exist.
+android/app/src/main/assets/web symlink=dir

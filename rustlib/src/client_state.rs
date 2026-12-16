@@ -8,6 +8,7 @@ use crate::debug_bundle::{debug_info::DebugInfo, dns::DebugTaskDns, http::DebugT
 use crate::dns::DnsResolver;
 use crate::errors::ConfigDirty;
 use crate::manager::TunnelArgs;
+use crate::mullvad_ephemeral_peer::{MullvadEphemeralPeer, negotiate_mullvad_ephemeral_peer};
 use crate::network_config::DnsContentBlock;
 use crate::tunnel_state::TargetState;
 use crate::{config::ConfigHandle, net::interface_mtu};
@@ -395,7 +396,10 @@ impl ClientStateHandle {
         network_interface: Option<&NetworkInterface>,
         selection_state: &mut ExitSelectionState,
     ) -> Result<TunnelConnection, TunnelConnectError> {
-        let (tunnel_id, tunnel_config, wg_sk, exit, relay, handshaking) = self.new_tunnel(exit_selector, network_interface, selection_state).await?;
+        let post_quantum_tunnel = self.borrow().config.feature_flags.post_quantum_tunnel.unwrap_or(false);
+        let (tunnel_id, tunnel_config, wg_sk, exit, relay, handshaking) = self
+            .new_tunnel(exit_selector, network_interface, selection_state, post_quantum_tunnel)
+            .await?;
         let network_config = TunnelNetworkConfig::new(&tunnel_config, TUNNEL_MTU)?;
         let client_ip_v4 = network_config.ipv4;
         let client_ip_v6 = network_config.ipv6.ip();
@@ -406,16 +410,12 @@ impl ClientStateHandle {
             "finishing tunnel connection");
         let remote_pk = PublicKey::from(tunnel_config.exit_pubkey.0);
         let ping_keepalive_ip = tunnel_config.gateway_ip_v4;
-        let conn = QuicWgConn::connect(
-            handshaking,
-            wg_sk.clone(),
-            remote_pk,
-            client_ip_v4,
-            client_ip_v6,
-            ping_keepalive_ip,
-            tunnel_id,
-        )
-        .await?;
+        let mut conn = QuicWgConn::connect(handshaking, wg_sk, remote_pk, client_ip_v4, client_ip_v6, ping_keepalive_ip, tunnel_id).await?;
+        if post_quantum_tunnel {
+            let parent_pk = conn.client_public_key();
+            let MullvadEphemeralPeer { private_key, preshared_key } = negotiate_mullvad_ephemeral_peer(&mut conn, client_ip_v4, &parent_pk).await?;
+            conn = conn.switch_peer(private_key, preshared_key).await?;
+        }
         tracing::info!(message_id = "A2FDGY4A", tunnel.id =% tunnel_id, "tunnel connected");
         let exit_id = exit.id.clone();
 
@@ -434,6 +434,7 @@ impl ClientStateHandle {
         exit_selector: &ExitSelector,
         network_interface: Option<&NetworkInterface>,
         selection_state: &mut ExitSelectionState,
+        require_post_quantum: bool,
     ) -> anyhow::Result<(Uuid, ObfuscatedTunnelConfig, StaticSecret, OneExit, OneRelay, QuicWgConnHandshaking), TunnelConnectError> {
         let this = self.clone();
         let exit_update = tokio::spawn(async move {
@@ -453,7 +454,7 @@ impl ClientStateHandle {
         };
 
         let exit = selection_state
-            .select_next_exit(exit_selector, &exit_list.value.exits, &selected_relay.relay)
+            .select_next_exit(exit_selector, &exit_list.value.exits, &selected_relay.relay, require_post_quantum)
             .map(|e| e.id.clone());
         let Some(exit) = exit else {
             tracing::error!(

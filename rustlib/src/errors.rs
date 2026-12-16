@@ -8,6 +8,7 @@ use strum::IntoStaticStr;
 use thiserror::Error;
 
 use crate::config::ConfigSaveError;
+use crate::mullvad_ephemeral_peer::MullvadEphemeralPeerError;
 use crate::quicwg::QuicWgConnectError;
 
 use crate::network_config::NetworkConfigError;
@@ -92,6 +93,7 @@ impl From<&TunnelConnectError> for ConnectErrorCode {
             TunnelConnectError::NoInternet => Self::NoInternet,
             TunnelConnectError::RelaySelection(RelaySelectionError::NoSuccess) => Self::NoRelay,
             TunnelConnectError::NetworkConfig(_)
+            | TunnelConnectError::MullvadEphemeralPeer(_)
             | TunnelConnectError::NoExit
             | TunnelConnectError::SetOsNetworkConfig
             | TunnelConnectError::TunnelConnect(_)
@@ -115,6 +117,8 @@ pub enum TunnelConnectError {
     InvalidTunnelId,
     #[error("could not construct network config: {0}")]
     NetworkConfig(#[from] NetworkConfigError),
+    #[error("mullvad ephemeral peer: {0}")]
+    MullvadEphemeralPeer(#[from] MullvadEphemeralPeerError),
     #[error("No matching exit.")]
     NoExit,
     #[error("No internet.")]

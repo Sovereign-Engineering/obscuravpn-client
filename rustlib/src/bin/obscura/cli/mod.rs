@@ -25,7 +25,7 @@ pub enum ClientError {
     MalformedAccountId,
     #[error("Not logged in.")]
     NotLoggedIn,
-    #[error("The running Obscura VPN service does not match this app version ({app_version}).")]
+    #[error("The running Obscura VPN service ({service_version}) does not match this app version ({app_version}).")]
     VersionMismatch { service_version: String, app_version: String },
 }
 

@@ -5,7 +5,6 @@ use crate::network_config::{DnsContentBlock, OsNetworkConfig};
 use crate::os::packet_buffer::PacketBuffer;
 use crate::positive_u31::PositiveU31;
 use crate::quicwg::QuicWgConnPacketSender;
-use crate::rate_limited_log;
 use crate::tokio::AbortOnDrop;
 use bytes::Bytes;
 use ipnetwork::Ipv6Network;

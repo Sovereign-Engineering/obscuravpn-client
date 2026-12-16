@@ -1,6 +1,5 @@
 use crate::os::packet_buffer::PacketBuffer;
 use crate::quicwg::QuicWgConnPacketSender;
-use crate::rate_limited_log;
 use crate::tokio::AbortOnDrop;
 use bytes::Bytes;
 use ipnetwork::Ipv6Network;

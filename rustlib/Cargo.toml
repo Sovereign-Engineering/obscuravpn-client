@@ -24,6 +24,9 @@ panic = "abort"
 [profile.dev]
 panic = "abort"
 
+[profile.dev.package.pqcrypto-hqc]
+opt-level = 3
+
 [lints.clippy]
 as_conversions = "deny"
 large_enum_variant = "allow"
@@ -44,9 +47,17 @@ diva = "0.1.0"
 etherparse = "0.17.0"
 flume = { version = "0.11.1", features = ["async"] }
 futures = "0.3.29"
+http = "1.3.1"
+hyper-util = { version = "0.1.21", features = ["tokio"] }
 ipnetwork = { version = "0.21.1", features = ["serde"] }
 libadwaita = { version = "0.7", optional = true }
 libc = "0.2.178"
+ml-kem = { version = "0.3.7", features = ["getrandom", "zeroize"] }
+pqcrypto-hqc = { version = "0.2.2", default-features = false }
+prost = { version = "0.14.6", default-features = false, features = [
+    "derive",
+    "std",
+] }
 quinn = "0.11.12"
 # Not used directly; sets a minimum for quinn's transitive dependency.
 # quinn-udp 0.5.6 regressed upload speeds on Android. This is fixed in 0.5.8 and later.
@@ -59,6 +70,13 @@ semver = "1.0.27"
 serde = { version = "1.0.197", features = ["derive", "rc"] }
 serde_json = { version = "1.0.114", features = ["raw_value"] }
 serde_with = { version = "3.12", features = ["base64"] }
+sha2 = { version = "0.11.3", default-features = false, features = ["zeroize"] }
+smoltcp = { version = "0.14.0", default-features = false, features = [
+    "medium-ip",
+    "proto-ipv4",
+    "socket-tcp",
+    "std",
+] }
 socket2 = { version = "0.6.0", features = ["all"] }
 static_assertions = "1.1.0"
 strum = { version = "0.26.2", features = ["derive"] }
@@ -67,6 +85,9 @@ thiserror = "1.0.56"
 tokio = { version = "1.44", features = ["full"] }
 tokio-rustls = "0.26.2"
 tokio-util = { version = "0.7.13", features = ["io", "rt"] }
+tonic = { version = "0.14.6", default-features = false, features = ["channel"] }
+tonic-prost = "0.14.6"
+tower = { version = "0.5.2", default-features = false, features = ["util"] }
 tracing = "0.1.40"
 tracing-appender = "0.2.3"
 tracing-subscriber = { version = "0.3.18", features = [

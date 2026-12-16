@@ -3,6 +3,7 @@ use std::{
     num::Saturating,
 };
 
+use crate::network_config::exit_supports_post_quantum;
 use obscuravpn_api::types::{CityCode, CountryCode, OneExit, OneRelay, RelayPreferredExit};
 use serde::{Deserialize, Serialize};
 
@@ -48,10 +49,17 @@ pub struct ExitSelectionState {
 }
 
 impl ExitSelectionState {
-    pub fn select_next_exit<'a>(&mut self, selector: &ExitSelector, exits: &'a [OneExit], relay: &OneRelay) -> Option<&'a OneExit> {
+    pub fn select_next_exit<'a>(
+        &mut self,
+        selector: &ExitSelector,
+        exits: &'a [OneExit],
+        relay: &OneRelay,
+        require_post_quantum: bool,
+    ) -> Option<&'a OneExit> {
         let selected = exits
             .iter()
             .filter(|candidate| selector.matches(candidate))
+            .filter(|candidate| !require_post_quantum || exit_supports_post_quantum(candidate))
             .filter(|candidate| !self.exclude(candidate))
             .max_by_key(|candidate| Self::rank(candidate, &relay.city_code, &relay.preferred_exits));
 

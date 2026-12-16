@@ -5,13 +5,17 @@ use crate::config::{TailscaleBypass, WireGuardBypass};
 #[cfg(target_os = "android")]
 use crate::local_network::{Route, tunnel_routes};
 use ipnetwork::Ipv6Network;
-use obscuravpn_api::types::ObfuscatedTunnelConfig;
+use obscuravpn_api::types::{ObfuscatedTunnelConfig, OneExit};
 use serde::{Deserialize, Serialize};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use strum::EnumIs;
 use thiserror::Error;
 
 const MULLVAD_EXIT_PROVIDER_NAME: &str = "Mullvad VPN";
+
+pub(crate) fn exit_supports_post_quantum(exit: &OneExit) -> bool {
+    exit.provider_name == MULLVAD_EXIT_PROVIDER_NAME
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TunnelNetworkConfig {

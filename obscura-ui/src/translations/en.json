@@ -167,6 +167,8 @@
   "featureFlag-forceSmallMtu-Warning": "This may slightly reduce speed and reliability",
   "featureFlag-killSwitch-Description": "A kill switch automatically blocks all internet traffic if the VPN connection drops unexpectedly, preventing data leaks and ensuring your IP address remains hidden until the connection is restored.",
   "featureFlag-killSwitch-Label": "On demand kill switch",
+  "featureFlag-postQuantumTunnel-Description": "Add an extra key exchange using post-quantum algorithms to the exit tunnel, protecting recorded traffic against future breaks in elliptic-curve cryptography. Connecting takes slightly longer.",
+  "featureFlag-postQuantumTunnel-Label": "Post-quantum tunnel",
   "featureFlag-quicFramePadding-BandwidthWarning": "Enabling this feature may slightly increase bandwidth usage",
   "featureFlag-quicFramePadding-Description": "Make network packets a uniform size to mitigate against size-based packet correlation by global network observers.",
   "featureFlag-quicFramePadding-Label": "Enable packet padding",

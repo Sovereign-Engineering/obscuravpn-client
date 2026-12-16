@@ -18,6 +18,8 @@ struct Args {
     account_no: Option<String>,
     #[clap(long)]
     force_tcp_tls: bool,
+    #[clap(long)]
+    post_quantum: bool,
 }
 
 #[tokio::main]
@@ -32,11 +34,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let client_state = Arc::new(ClientState::new(".".into(), WgKeyStore::Plaintext, "list-relays".into(), true)?);
     client_state.set_api_url(args.base_url);
-    client_state.set_feature_flag(FeatureFlagKey::TcpTlsTunnel.into(), args.force_tcp_tls);
     if let Some(account_no) = args.account_no {
         let account_id = AccountId::from_string_unchecked(account_no);
         client_state.set_account_id(Some((account_id, None)))?;
     }
+    client_state.set_feature_flag(FeatureFlagKey::TcpTlsTunnel.into(), args.force_tcp_tls);
+    client_state.set_feature_flag(FeatureFlagKey::PostQuantumTunnel.into(), args.post_quantum);
 
     let mut exit_selection_state = ExitSelectionState::default();
     let conn = loop {

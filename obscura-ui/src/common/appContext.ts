@@ -173,6 +173,7 @@ export enum KnownFeatureFlagKey {
   KillSwitch = "killSwitch",
   ForceSmallMtu = "forceSmallMtu",
   TcpTlsTunnel = "tcpTlsTunnel",
+  PostQuantumTunnel = "postQuantumTunnel",
 }
 
 export type FeatureFlagKey = KnownFeatureFlagKey | string;

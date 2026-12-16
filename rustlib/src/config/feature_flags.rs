@@ -17,6 +17,8 @@ pub struct FeatureFlags {
     pub force_small_mtu: Option<bool>,
     #[serde(deserialize_with = "crate::serde_safe::deserialize")]
     pub tcp_tls_tunnel: Option<bool>,
+    #[serde(deserialize_with = "crate::serde_safe::deserialize")]
+    pub post_quantum_tunnel: Option<bool>,
     #[serde(flatten)]
     other: Map<String, Value>,
 }
@@ -38,6 +40,7 @@ impl FeatureFlags {
             FeatureFlagKey::KillSwitch => self.kill_switch = value,
             FeatureFlagKey::ForceSmallMtu => self.force_small_mtu = value,
             FeatureFlagKey::TcpTlsTunnel => self.tcp_tls_tunnel = value,
+            FeatureFlagKey::PostQuantumTunnel => self.post_quantum_tunnel = value,
         }
     }
 }
@@ -49,6 +52,7 @@ pub enum FeatureFlagKey {
     KillSwitch,
     ForceSmallMtu,
     TcpTlsTunnel,
+    PostQuantumTunnel,
 }
 
 #[cfg(test)]

@@ -10,6 +10,7 @@ pub mod ffi_helpers;
 pub mod int_helper;
 pub mod manager;
 pub mod manager_cmd;
+mod mullvad_ephemeral_peer;
 pub mod net;
 pub mod network_config;
 pub mod quicwg;
@@ -18,6 +19,7 @@ mod serde_safe;
 pub mod tokio;
 pub mod tunnel_state;
 pub mod ui_config;
+mod userspace_tcp;
 pub mod version;
 pub mod wg_key_store;
 

@@ -6,6 +6,7 @@ use futures::Stream;
 use futures::StreamExt;
 use futures::stream::unfold;
 use obscuravpn_api::relay_protocol::{MessageCode, MessageContext, MessageHeader, PROTOCOL_IDENTIFIER, RelayOpCode, RelayResponseCode};
+use obscuravpn_api::types::WgPubkey;
 use obscuravpn_api::wg_fragment::merge::{ReassembleResult, WgFragmentBuffer};
 use obscuravpn_api::wg_fragment::split::WgMessageFragmenter;
 use quinn::crypto::rustls::QuicClientConfig;
@@ -35,12 +36,14 @@ use tokio::{io, select, spawn};
 use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
 use uuid::Uuid;
+use zeroize::Zeroizing;
 
 use crate::int_helper::usize_into_u64;
 use crate::liveness::LivenessChecker;
 use crate::net::NetworkInterface;
 use crate::net::new_nonblocking_tcp;
 use crate::tokio::AbortOnDrop;
+use crate::userspace_tcp::IpPacketIo;
 use crate::wake_instant::WakeInstant;
 use crate::wg_control_message_header::{WgControlMessageHeader, WgMessageDirection};
 
@@ -157,12 +160,15 @@ pub enum QuicWgWireguardHandshakeError {
     RespMessageTimeout,
 }
 
+pub struct PresharedKey(pub(crate) Zeroizing<[u8; 32]>);
+
 pub struct QuicWgConn {
     wg_state: Mutex<WgState>,
     wg_sender: WgSender,
     wg_receiver: WgReceiver,
     client_ip_v4: Ipv4Addr,
     client_ip_v6: Ipv6Addr,
+    ping_target_ip_v4: Ipv4Addr,
     client_public_key: PublicKey,
     exit_public_key: PublicKey,
     _tcp_tls_sender_abort: Option<AbortOnDrop>,
@@ -187,6 +193,23 @@ struct WgState {
     liveness_checker: LivenessChecker,
     fragmenter: WgMessageFragmenter,
     fragment_buffer: WgFragmentBuffer,
+}
+
+impl WgState {
+    fn new(wg: Tunn, client_ip_v4: Ipv4Addr, ping_target_ip_v4: Ipv4Addr) -> Self {
+        let now = Instant::now();
+        Self {
+            wg,
+            traffic_stats: QuicWgTrafficStats { connected_at: now, tx_bytes: 0, rx_bytes: 0, latest_latency_ms: 0 },
+            buffer: vec![0u8; usize::from(u16::MAX)],
+            next_wg_timers_tick: now + WG_TIMER_TICK,
+            next_liveness_poll: WakeInstant::now(),
+            liveness_checker: LivenessChecker::new(LIVENESS_MTU, client_ip_v4, ping_target_ip_v4),
+            tick_stats: TickStats::default(),
+            fragmenter: WgMessageFragmenter::default(),
+            fragment_buffer: WgFragmentBuffer::new(WG_FRAGMENT_BUFFER_LEN, WG_FRAGMENT_MAX_SIZE),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -253,24 +276,14 @@ impl QuicWgConn {
             .await
             .map_err(QuicWgConnectError::WireguardHandshake)?;
         tracing::info!(message_id = "TJ4nH30h", "connected to exit");
-        let now = Instant::now();
-        let wg_state = Mutex::new(WgState {
-            wg,
-            traffic_stats: QuicWgTrafficStats { connected_at: now, tx_bytes: 0, rx_bytes: 0, latest_latency_ms: 0 },
-            buffer: vec![0u8; usize::from(u16::MAX)],
-            next_wg_timers_tick: now + WG_TIMER_TICK,
-            next_liveness_poll: WakeInstant::now(),
-            liveness_checker: LivenessChecker::new(LIVENESS_MTU, client_ip_v4, ping_target_ip_v4),
-            tick_stats: Default::default(),
-            fragmenter: Default::default(),
-            fragment_buffer: WgFragmentBuffer::new(WG_FRAGMENT_BUFFER_LEN, WG_FRAGMENT_MAX_SIZE),
-        });
+        let wg_state = Mutex::new(WgState::new(wg, client_ip_v4, ping_target_ip_v4));
         let conn = Self {
             wg_receiver,
             wg_sender,
             wg_state,
             client_ip_v4,
             client_ip_v6,
+            ping_target_ip_v4,
             client_public_key,
             exit_public_key,
             _tcp_tls_sender_abort: tcp_tls_sender_abort,
@@ -278,6 +291,23 @@ impl QuicWgConn {
         };
         conn.wait_for_first_pong().await.map_err(QuicWgConnectError::FirstPong)?;
         Ok(conn)
+    }
+
+    pub async fn switch_peer(mut self, client_secret_key: StaticSecret, PresharedKey(psk): PresharedKey) -> Result<Self, QuicWgConnectError> {
+        let client_public_key = PublicKey::from(&client_secret_key);
+        let mut wg = Tunn::new(client_secret_key, self.exit_public_key, Some(*psk), None, random(), None).unwrap();
+        Self::first_wg_handshake(&mut wg, &mut self.wg_sender, &mut self.wg_receiver, WG_FIRST_HANDSHAKE_RESENDS)
+            .await
+            .map_err(QuicWgConnectError::WireguardHandshake)?;
+        *self.wg_state.get_mut().unwrap() = WgState::new(wg, self.client_ip_v4, self.ping_target_ip_v4);
+        self.client_public_key = client_public_key;
+        self.wait_for_first_pong().await.map_err(QuicWgConnectError::FirstPong)?;
+        tracing::info!(
+            message_id = "VGxPmmx2",
+            client.pubkey = %WgPubkey(client_public_key.to_bytes()),
+            "connected to exit with switched peer key"
+        );
+        Ok(self)
     }
 
     async fn wait_for_first_pong(&self) -> Result<(), QuicWgReceiveError> {
@@ -584,6 +614,20 @@ impl QuicWgConn {
         match self.wg_sender {
             WgSender::Quic { .. } => TransportKind::Quic,
             WgSender::TcpTls { .. } => TransportKind::TcpTls,
+        }
+    }
+}
+
+impl IpPacketIo for QuicWgConn {
+    fn send_ip_packet(&mut self, packet: &[u8]) {
+        self.send(once(packet));
+    }
+
+    async fn recv_ip_packet(&mut self) -> io::Result<Vec<u8>> {
+        match self.receive().await {
+            Ok(packet) => Ok(packet.into()),
+            Err(QuicWgReceiveError::TunnelDead) => Err(io::Error::new(io::ErrorKind::TimedOut, QuicWgReceiveError::TunnelDead)),
+            Err(QuicWgReceiveError::QuicReceiveError(error)) => Err(error),
         }
     }
 }

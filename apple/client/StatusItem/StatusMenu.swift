@@ -68,7 +68,8 @@ final class StatusItemManager: ObservableObject {
             action: #selector(self.showWindow),
             keyEquivalent: "o"
         )
-        let image = NSImage(named: NSImage.applicationIconName)!
+        // Copy, because resizing the shared instance also shrinks the icon in the About window.
+        let image = NSImage(named: NSImage.applicationIconName)!.copy() as! NSImage
         image.size = NSSize(width: 16.0, height: 16.0)
         showWindowMenuItem.image = image
 
@@ -478,7 +479,8 @@ final class StatusItemManager: ObservableObject {
             keyEquivalent: ""
         )
         moreLocationsMenuItem.target = self
-        let image = NSImage(named: NSImage.applicationIconName)!
+        // Copy, because resizing the shared instance also shrinks the icon in the About window.
+        let image = NSImage(named: NSImage.applicationIconName)!.copy() as! NSImage
         image.size = NSSize(width: 16.0, height: 16.0)
         moreLocationsMenuItem.image = image
         self.locationSubmenu.addItem(moreLocationsMenuItem)

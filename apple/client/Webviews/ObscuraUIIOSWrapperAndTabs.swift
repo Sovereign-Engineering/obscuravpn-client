@@ -11,6 +11,8 @@ import WebKit
 
 class ObscuraUIIOSViewAndTabsViewController: UIViewController {
     private var appState: AppState
+    /// `nil` leaves the web view's own safe area in effect.
+    private var insetTop: CGFloat?
     private var insetBottom = 0.0
     private var isKeyboardOpen = false
     private let webView: ObscuraUIWebView
@@ -72,7 +74,7 @@ class ObscuraUIIOSViewAndTabsViewController: UIViewController {
 
     private func sendSafeArea() {
         if #available(iOS 26.0, *) {
-            self.webviewsController.safeAreaTx.yield(ObscuraUIWebView.Insets(bottom: self.isKeyboardOpen ? 0.0 : self.insetBottom))
+            self.webviewsController.safeAreaTx.yield(ObscuraUIWebView.Insets(top: self.insetTop, bottom: self.isKeyboardOpen ? 0.0 : self.insetBottom))
         }
     }
 
@@ -121,6 +123,10 @@ class ObscuraUIIOSViewAndTabsViewController: UIViewController {
 
     private func updateInsets() {
         if #available(iOS 26.0, *) {
+            // When windowed on iPad, the window controls are drawn over the top corner of our content. The regular safe area (which the web view would otherwise use) doesn't account for them.
+            if self.traitCollection.userInterfaceIdiom == .pad {
+                self.insetTop = self.view.edgeInsets(for: .safeArea(cornerAdaptation: .vertical)).top
+            }
             self.insetBottom = self.showTabBar ? self.view.bounds.height - self.tabBar.frame.minY : self.view.safeAreaInsets.bottom
             self.sendSafeArea()
         }

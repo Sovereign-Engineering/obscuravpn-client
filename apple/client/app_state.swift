@@ -449,6 +449,12 @@ class AppState: ObservableObject {
 
         private func presentFromRoot(viewController: UIViewController) {
             let rvc = self.rootViewController()
+            // On iPad, activity view controllers are shown as popovers and UIKit throws an exception if they have no anchor. The request comes from the web UI so there is no native source view, so center it in the window without an arrow.
+            if let popover = viewController.popoverPresentationController, let view = rvc?.view {
+                popover.sourceView = view
+                popover.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 0, height: 0)
+                popover.permittedArrowDirections = []
+            }
             // This generates a ton of spurious warnings and errors, which is
             // apparently normal. Also, the first present will be slow when
             // connected for debugging.
